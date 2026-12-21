@@ -290,7 +290,7 @@
         <span class="size-dot" id="size-btn-dot" style="width:8px;height:8px;"></span>
         <span id="size-btn-label" style="font-size:12px;">7</span>
       </button>
-      <div id="size-popover" class="dropdown" style="display:none;min-width:260px;padding:14px;">
+      <div id="size-popover" class="dropdown" style="display:none;position:fixed;min-width:260px;padding:14px;">
         <div style="font-size:12.5px;color:var(--text-dim);margin-bottom:8px;">Kalınlık: <b id="size-pop-val" style="color:var(--text);">7</b> px</div>
         <input type="range" id="size-slider" min="1" max="40" value="7" style="width:100%;margin-bottom:12px;" />
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -855,7 +855,13 @@ function setSize(v){
 $("#size-btn").onclick = (e)=>{
   e.stopPropagation();
   const pop = $("#size-popover");
-  pop.style.display = (pop.style.display==="none"||!pop.style.display) ? "block" : "none";
+  const willOpen = (pop.style.display==="none"||!pop.style.display);
+  if(willOpen){
+    const r = $("#size-btn").getBoundingClientRect();
+    pop.style.top = (r.bottom+6)+"px";
+    pop.style.left = r.left+"px";
+  }
+  pop.style.display = willOpen ? "block" : "none";
 };
 $("#size-popover").onclick = (e)=> e.stopPropagation();
 document.addEventListener("click", ()=>{ $("#size-popover").style.display="none"; });
