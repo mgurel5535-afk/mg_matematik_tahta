@@ -250,6 +250,40 @@
       </div>
     </div>
 
+    <div class="menu-item" data-menu="sekiller">
+      <button class="menu-btn">Şekiller</button>
+      <div class="dropdown">
+        <div class="dd-item" data-act="shape2d-square">⬜ Kare</div>
+        <div class="dd-item" data-act="shape2d-triangle">△ Üçgen</div>
+        <div class="dd-item" data-act="shape2d-righttriangle">◺ Dik Üçgen</div>
+        <div class="dd-item" data-act="shape2d-equitriangle">△ Eşkenar Üçgen</div>
+        <div class="dd-item" data-act="shape2d-parallelogram">▱ Paralelkenar</div>
+        <div class="dd-item" data-act="shape2d-rhombus">◇ Eşkenar Dörtgen</div>
+        <div class="dd-item" data-act="shape2d-kite">◈ Deltoid</div>
+        <div class="dd-item" data-act="shape2d-trapezoid">⏢ Yamuk</div>
+        <div class="dd-item" data-act="shape2d-pentagon">⬠ Düzgün Beşgen</div>
+        <div class="dd-item" data-act="shape2d-hexagon">⬡ Düzgün Altıgen</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="shape2d-angle">∠ Açı</div>
+        <div class="dd-item" data-act="shape2d-numberline">— Sayı Doğrusu</div>
+        <div class="dd-item" data-act="shape2d-coord">✛ Koordinat Sistemi</div>
+      </div>
+    </div>
+
+    <div class="menu-item" data-menu="sekiller3b">
+      <button class="menu-btn">3B Şekiller</button>
+      <div class="dropdown">
+        <div class="dd-item" data-act="shape3d-cube">🧊 Küp</div>
+        <div class="dd-item" data-act="shape3d-cuboid">📦 Dikdörtgenler Prizması</div>
+        <div class="dd-item" data-act="shape3d-triprism">🔺 Üçgen Prizma</div>
+        <div class="dd-item" data-act="shape3d-sqpyramid">⛰️ Kare Piramit</div>
+        <div class="dd-item" data-act="shape3d-tripyramid">🔻 Üçgen Piramit</div>
+        <div class="dd-item" data-act="shape3d-cylinder">🥫 Silindir</div>
+        <div class="dd-item" data-act="shape3d-cone">🍦 Koni</div>
+        <div class="dd-item" data-act="shape3d-sphere">⚪ Küre</div>
+      </div>
+    </div>
+
     <div class="tab-chip"><span>📄</span><input id="doc-title" value="Başlıksız" /><button class="icon-btn" style="width:18px;height:18px;" title="Kapat">✕</button></div>
     <button class="icon-btn" title="Yeni sekme">＋</button>
     <div class="spacer"></div>
@@ -665,6 +699,10 @@ function drawObject(g, o){
     drawCoord(g,o);
   } else if(o.type==="numberline"){
     drawNumberline(g,o);
+  } else if(o.type==="poly2d"){
+    drawPoly2d(g,o);
+  } else if(o.type==="poly3d"){
+    drawPoly3d(g,o);
   } else if(o.type==="text"){
     g.fillStyle=o.color; g.font = `${o.size*4+14}px "Segoe UI",Arial`;
     o.text.split("\n").forEach((line,i)=> g.fillText(line, o.x, o.y + i*(o.size*4+18)));
@@ -677,8 +715,11 @@ function drawCoord(g,o){
   const s=o.scale||40;
   g.strokeStyle=o.color; g.lineWidth=Math.max(1.2,o.size*0.4);
   g.beginPath(); g.moveTo(o.cx-s*7,o.cy); g.lineTo(o.cx+s*7,o.cy); g.moveTo(o.cx,o.cy-s*5); g.lineTo(o.cx,o.cy+s*5); g.stroke();
-  for(let i=-6;i<=6;i++){ if(i===0) continue; g.beginPath(); g.moveTo(o.cx+i*s,o.cy-4); g.lineTo(o.cx+i*s,o.cy+4); g.stroke(); }
-  for(let i=-4;i<=4;i++){ if(i===0) continue; g.beginPath(); g.moveTo(o.cx-4,o.cy+i*s); g.lineTo(o.cx+4,o.cy+i*s); g.stroke(); }
+  g.font="11px Arial"; g.textAlign="center";
+  for(let i=-6;i<=6;i++){ if(i===0) continue; g.beginPath(); g.moveTo(o.cx+i*s,o.cy-4); g.lineTo(o.cx+i*s,o.cy+4); g.stroke(); g.fillStyle=o.color; g.fillText(String(i), o.cx+i*s, o.cy+16); }
+  g.textAlign="right";
+  for(let i=-4;i<=4;i++){ if(i===0) continue; g.beginPath(); g.moveTo(o.cx-4,o.cy+i*s); g.lineTo(o.cx+4,o.cy+i*s); g.stroke(); g.fillStyle=o.color; g.fillText(String(-i), o.cx-8, o.cy+i*s+4); }
+  g.textAlign="left";
   g.fillStyle=o.color; g.font="13px Arial";
   g.fillText("x", o.cx+s*7+6, o.cy+4); g.fillText("y", o.cx-4, o.cy-s*5-8);
 }
@@ -693,6 +734,159 @@ function drawNumberline(g,o){
     g.fillText(String(i), x, o.cy+22);
   }
   g.textAlign="left";
+}
+
+/* ---------------- 2D / 3D geometric shapes ---------------- */
+function regularPolygonPoints(n, s, startAngle){
+  startAngle = (startAngle===undefined) ? -Math.PI/2 : startAngle;
+  const pts=[];
+  for(let i=0;i<n;i++){ const a=startAngle+i*2*Math.PI/n; pts.push([Math.cos(a)*s, Math.sin(a)*s]); }
+  return pts;
+}
+const POLY2D_DEFS = {
+  square: (s)=> [[-s,-s],[s,-s],[s,s],[-s,s]],
+  triangle: (s)=> [[-s,s],[0.3*s,-s],[s,0.6*s]],
+  righttriangle: (s)=> [[-s,s],[-s,-s],[s,s]],
+  equitriangle: (s)=> [[0,-s],[-0.87*s,0.5*s],[0.87*s,0.5*s]],
+  parallelogram: (s)=> [[-s,s],[-0.4*s,-s],[s,-s],[0.4*s,s]],
+  rhombus: (s)=> [[0,-s],[s,0],[0,s],[-s,0]],
+  kite: (s)=> [[0,-s],[0.7*s,-0.1*s],[0,s],[-0.7*s,-0.1*s]],
+  trapezoid: (s)=> [[-s,s],[-0.5*s,-s],[0.5*s,-s],[s,s]],
+  pentagon: (s)=> regularPolygonPoints(5,s),
+  hexagon: (s)=> regularPolygonPoints(6,s),
+};
+const POLY2D_NAMES = {square:"Kare",triangle:"Üçgen",righttriangle:"Dik Üçgen",equitriangle:"Eşkenar Üçgen",
+  parallelogram:"Paralelkenar",rhombus:"Eşkenar Dörtgen",kite:"Deltoid",trapezoid:"Yamuk",pentagon:"Düzgün Beşgen",hexagon:"Düzgün Altıgen"};
+function drawPoly2d(g,o){
+  const pts = POLY2D_DEFS[o.kind](o.scale||70).map(([x,y])=>[o.cx+x,o.cy+y]);
+  g.strokeStyle=o.color; g.lineWidth=Math.max(1.2,o.size*0.4);
+  g.beginPath(); g.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<pts.length;i++) g.lineTo(pts[i][0],pts[i][1]);
+  g.closePath(); g.stroke();
+}
+function poly2dBounds(o){
+  const pts = POLY2D_DEFS[o.kind](o.scale||70).map(([x,y])=>[o.cx+x,o.cy+y]);
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  pts.forEach(([x,y])=>{minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);});
+  return {x:minX-6,y:minY-6,w:(maxX-minX)+12,h:(maxY-minY)+12};
+}
+const POLY3D_NAMES = {cube:"Küp",cuboid:"Dikdörtgenler Prizması",triprism:"Üçgen Prizma",sqpyramid:"Kare Piramit",
+  tripyramid:"Üçgen Piramit",cylinder:"Silindir",cone:"Koni",sphere:"Küre"};
+function drawPoly3d(g,o){
+  const s=o.scale||70, cx=o.cx, cy=o.cy, lw=Math.max(1.2,o.size*0.4);
+  g.strokeStyle=o.color; g.lineWidth=lw;
+  function seg(x1,y1,x2,y2,dashed){ g.save(); if(dashed) g.setLineDash([5,4]); g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); g.restore(); }
+  function poly(pts,dashed){ g.save(); if(dashed) g.setLineDash([5,4]); g.beginPath(); g.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++) g.lineTo(pts[i][0],pts[i][1]); g.closePath(); g.stroke(); g.restore(); }
+  function ellipseArc(ecx,ecy,rx,ry,a1,a2,dashed){ g.save(); if(dashed) g.setLineDash([5,4]); g.beginPath(); g.ellipse(ecx,ecy,rx,ry,0,a1,a2); g.stroke(); g.restore(); }
+
+  if(o.kind==="cube" || o.kind==="cuboid"){
+    const hw=s, hh = o.kind==="cuboid"? s*0.62 : s;
+    const d = {x:s*0.45,y:-s*0.32};
+    const F=[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([x,y])=>[cx+x,cy+y]);
+    const B=F.map(([x,y])=>[x+d.x,y+d.y]);
+    poly(B,true);
+    poly(F,false);
+    for(let i=0;i<4;i++) seg(F[i][0],F[i][1],B[i][0],B[i][1],false);
+  } else if(o.kind==="triprism"){
+    const d={x:s*0.5,y:-s*0.35};
+    const F=[[0,-s],[-s*0.9,s*0.8],[s*0.9,s*0.8]].map(([x,y])=>[cx+x,cy+y]);
+    const B=F.map(([x,y])=>[x+d.x,y+d.y]);
+    poly(B,true);
+    poly(F,false);
+    for(let i=0;i<3;i++) seg(F[i][0],F[i][1],B[i][0],B[i][1],false);
+  } else if(o.kind==="sqpyramid"){
+    const base=[[-s,0.25*s],[0,0.65*s],[s,0.25*s],[0,-0.15*s]].map(([x,y])=>[cx+x,cy+y]); // left,front,right,back
+    const apex=[cx,cy-s*1.15];
+    seg(base[0][0],base[0][1],base[1][0],base[1][1],false);
+    seg(base[1][0],base[1][1],base[2][0],base[2][1],false);
+    seg(base[2][0],base[2][1],base[3][0],base[3][1],true);
+    seg(base[3][0],base[3][1],base[0][0],base[0][1],true);
+    base.forEach(([x,y])=> seg(apex[0],apex[1],x,y,false));
+  } else if(o.kind==="tripyramid"){
+    const base=[[-s*0.95,0.45*s],[s*0.95,0.45*s],[0,-0.25*s]].map(([x,y])=>[cx+x,cy+y]); // left,right,back
+    const apex=[cx,cy-s*1.1];
+    seg(base[0][0],base[0][1],base[1][0],base[1][1],false);
+    seg(base[1][0],base[1][1],base[2][0],base[2][1],true);
+    seg(base[2][0],base[2][1],base[0][0],base[0][1],true);
+    base.forEach(([x,y])=> seg(apex[0],apex[1],x,y,false));
+  } else if(o.kind==="cylinder"){
+    const rx=s*0.75, ry=s*0.26, topY=cy-s*0.85, botY=cy+s*0.85;
+    ellipseArc(cx,botY,rx,ry,Math.PI,2*Math.PI,true);
+    ellipseArc(cx,botY,rx,ry,0,Math.PI,false);
+    seg(cx-rx,topY,cx-rx,botY,false);
+    seg(cx+rx,topY,cx+rx,botY,false);
+    ellipseArc(cx,topY,rx,ry,0,2*Math.PI,false);
+  } else if(o.kind==="cone"){
+    const rx=s*0.78, ry=s*0.26, apexY=cy-s*1.05, baseY=cy+s*0.55;
+    ellipseArc(cx,baseY,rx,ry,Math.PI,2*Math.PI,true);
+    ellipseArc(cx,baseY,rx,ry,0,Math.PI,false);
+    seg(cx,apexY,cx-rx,baseY,false);
+    seg(cx,apexY,cx+rx,baseY,false);
+  } else if(o.kind==="sphere"){
+    g.beginPath(); g.arc(cx,cy,s,0,2*Math.PI); g.stroke();
+    ellipseArc(cx,cy,s,s*0.3,0,2*Math.PI,true);
+  }
+}
+function poly3dBounds(o){
+  const s=o.scale||70;
+  return {x:o.cx-s*1.6,y:o.cy-s*1.6,w:s*3.2,h:s*3.2};
+}
+let shapeInsertSeq=0;
+function insertShape2D(kind){
+  pushHistory();
+  shapeInsertSeq++;
+  const jitter=(shapeInsertSeq%6)*14;
+  const o = {type:"poly2d", kind, color:state.color, size:state.size, cx:PAGE_W/2+jitter, cy:PAGE_H/2+jitter, scale:70};
+  curPage().objects.push(o);
+  state.selection=[curPage().objects.length-1];
+  state.tool="select"; syncToolUI();
+  renderAll(); markDirty();
+  showToast((POLY2D_NAMES[kind]||"Şekil")+" eklendi");
+}
+function insertShape3D(kind){
+  pushHistory();
+  shapeInsertSeq++;
+  const jitter=(shapeInsertSeq%6)*14;
+  const o = {type:"poly3d", kind, color:state.color, size:state.size, cx:PAGE_W/2+jitter, cy:PAGE_H/2+jitter, scale:70};
+  curPage().objects.push(o);
+  state.selection=[curPage().objects.length-1];
+  state.tool="select"; syncToolUI();
+  renderAll(); markDirty();
+  showToast((POLY3D_NAMES[kind]||"Şekil")+" eklendi");
+}
+function insertAngleShape(){
+  pushHistory();
+  shapeInsertSeq++;
+  const jitter=(shapeInsertSeq%6)*14;
+  const cx=PAGE_W/2+jitter, cy=PAGE_H/2+jitter, s=80;
+  const o={type:"angle",color:state.color,size:state.size,cx,cy,x1:cx+s,y1:cy,x2:cx+s*Math.cos(-Math.PI/3),y2:cy+s*Math.sin(-Math.PI/3)};
+  curPage().objects.push(o);
+  state.selection=[curPage().objects.length-1];
+  state.tool="select"; syncToolUI();
+  renderAll(); markDirty();
+  showToast("Açı eklendi");
+}
+function insertCoordShape(){
+  pushHistory();
+  shapeInsertSeq++;
+  const jitter=(shapeInsertSeq%6)*10;
+  const o={type:"coord",color:state.color,size:state.size,cx:PAGE_W/2+jitter,cy:PAGE_H/2+jitter,scale:55};
+  curPage().objects.push(o);
+  state.selection=[curPage().objects.length-1];
+  state.tool="select"; syncToolUI();
+  renderAll(); markDirty();
+  showToast("Koordinat sistemi eklendi");
+}
+function insertNumberlineShape(){
+  pushHistory();
+  shapeInsertSeq++;
+  const jitter=(shapeInsertSeq%6)*10;
+  const o={type:"numberline",color:state.color,size:state.size,cx:PAGE_W/2+jitter,cy:PAGE_H/2+jitter,scale:40};
+  curPage().objects.push(o);
+  state.selection=[curPage().objects.length-1];
+  state.tool="select"; syncToolUI();
+  renderAll(); markDirty();
+  showToast("Sayı doğrusu eklendi");
 }
 
 function getObjectBounds(o){
@@ -714,6 +908,8 @@ function getObjectBounds(o){
     }
     case "coord": return {x:o.cx-(o.scale||40)*7,y:o.cy-(o.scale||40)*5,w:(o.scale||40)*14,h:(o.scale||40)*10};
     case "numberline": return {x:o.cx-(o.scale||40)*8,y:o.cy-24,w:(o.scale||40)*16,h:48};
+    case "poly2d": return poly2dBounds(o);
+    case "poly3d": return poly3dBounds(o);
     case "text": return {x:o.x,y:o.y-(o.size*4+14), w: Math.max(40,(o.text.length||1)*(o.size*2+6)), h:(o.size*4+18)*(o.text.split("\n").length)};
     case "image": return {x:o.x,y:o.y,w:o.w,h:o.h};
     default: return {x:0,y:0,w:0,h:0};
@@ -725,7 +921,7 @@ function moveObjectBy(o,dx,dy){
     case "line": o.x1+=dx;o.y1+=dy;o.x2+=dx;o.y2+=dy; break;
     case "angle": o.x1+=dx;o.y1+=dy;o.x2+=dx;o.y2+=dy;o.cx+=dx;o.cy+=dy; break;
     case "rect": case "circle": o.x1+=dx;o.y1+=dy;o.x2+=dx;o.y2+=dy; break;
-    case "coord": case "numberline": o.cx+=dx;o.cy+=dy; break;
+    case "coord": case "numberline": case "poly2d": case "poly3d": o.cx+=dx;o.cy+=dy; break;
     case "text": o.x+=dx;o.y+=dy; break;
     case "image": o.x+=dx;o.y+=dy; break;
   }
@@ -1283,6 +1479,18 @@ function handleMenuAction(act){
     case "measure-setsquare": addMeasureTool("setsquare"); break;
     case "measure-protractor": addMeasureTool("protractor"); break;
     case "measure-compass": addMeasureTool("compass"); break;
+
+    case "shape2d-square": case "shape2d-triangle": case "shape2d-righttriangle":
+    case "shape2d-equitriangle": case "shape2d-parallelogram": case "shape2d-rhombus":
+    case "shape2d-kite": case "shape2d-trapezoid": case "shape2d-pentagon": case "shape2d-hexagon":
+      insertShape2D(act.replace("shape2d-","")); break;
+    case "shape2d-angle": insertAngleShape(); break;
+    case "shape2d-numberline": insertNumberlineShape(); break;
+    case "shape2d-coord": insertCoordShape(); break;
+
+    case "shape3d-cube": case "shape3d-cuboid": case "shape3d-triprism": case "shape3d-sqpyramid":
+    case "shape3d-tripyramid": case "shape3d-cylinder": case "shape3d-cone": case "shape3d-sphere":
+      insertShape3D(act.replace("shape3d-","")); break;
   }
 }
 
