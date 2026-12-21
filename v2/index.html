@@ -255,6 +255,15 @@
     <div class="menu-item" data-menu="sekiller">
       <button class="menu-btn">Şekiller</button>
       <div class="dropdown">
+        <div class="dd-item" data-act="draw-line-segment">／ Doğru Parçası</div>
+        <div class="dd-item" data-act="draw-line-ray">↗ Işın</div>
+        <div class="dd-item" data-act="draw-line-inf">⟷ Doğru</div>
+        <div class="dd-item" data-act="draw-line-segment-dash">┄ Kesikli Doğru Parçası</div>
+        <div class="dd-item" data-act="draw-line-ray-dash">┆ Kesikli Işın</div>
+        <div class="dd-item" data-act="draw-line-inf-dash">┈ Kesikli Doğru</div>
+        <div class="dd-item" data-act="draw-rect">▭ Dikdörtgen</div>
+        <div class="dd-item" data-act="draw-circle">◯ Çember</div>
+        <div class="dd-sep"></div>
         <div class="dd-item" data-act="shape2d-square">⬜ Kare</div>
         <div class="dd-item" data-act="shape2d-triangle">△ Üçgen</div>
         <div class="dd-item" data-act="shape2d-righttriangle">◺ Dik Üçgen</div>
@@ -266,7 +275,7 @@
         <div class="dd-item" data-act="shape2d-pentagon">⬠ Düzgün Beşgen</div>
         <div class="dd-item" data-act="shape2d-hexagon">⬡ Düzgün Altıgen</div>
         <div class="dd-sep"></div>
-        <div class="dd-item" data-act="shape2d-angle">∠ Açı</div>
+        <div class="dd-item" data-act="draw-angle">∠ Açı</div>
         <div class="dd-item" data-act="shape2d-numberline">— Sayı Doğrusu</div>
         <div class="dd-item" data-act="shape2d-coord">✛ Koordinat Sistemi</div>
       </div>
@@ -277,12 +286,19 @@
       <div class="dropdown">
         <div class="dd-item" data-act="shape3d-cube">🧊 Küp</div>
         <div class="dd-item" data-act="shape3d-cuboid">📦 Dikdörtgenler Prizması</div>
+        <div class="dd-item" data-act="shape3d-sqprism">🧱 Kare Prizma</div>
         <div class="dd-item" data-act="shape3d-triprism">🔺 Üçgen Prizma</div>
         <div class="dd-item" data-act="shape3d-sqpyramid">⛰️ Kare Piramit</div>
+        <div class="dd-item" data-act="shape3d-rectpyramid">📐 Dikdörtgen Piramit</div>
         <div class="dd-item" data-act="shape3d-tripyramid">🔻 Üçgen Piramit</div>
+        <div class="dd-item" data-act="shape3d-tetrahedron">🔻 Düzgün Dörtyüzlü</div>
         <div class="dd-item" data-act="shape3d-cylinder">🥫 Silindir</div>
         <div class="dd-item" data-act="shape3d-cone">🍦 Koni</div>
         <div class="dd-item" data-act="shape3d-sphere">⚪ Küre</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="shape3d-conefrustum">🔶 Kesik Koni</div>
+        <div class="dd-item" data-act="shape3d-pyramidfrustum">🔷 Kesik Piramit</div>
+        <div class="dd-item" data-act="shape3d-spherefrustum">🌗 Kesik Küre</div>
       </div>
     </div>
 
@@ -349,13 +365,13 @@
       <button class="icon-btn" data-tool="eraser" title="Silgi"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="12" height="7" rx="1.5" transform="rotate(-20 11 14)"/></svg></button>
       <button class="icon-btn" data-tool="laser" title="Lazer İşaretçi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
     </div>
-    <div class="tb-group">
-      <button class="icon-btn" data-tool="line" title="Doğru"><svg viewBox="0 0 24 24"><path d="M4 20L20 4"/></svg></button>
-      <button class="icon-btn" data-tool="angle" title="Açı"><svg viewBox="0 0 24 24"><path d="M4 20h16M4 20L18 6"/></svg></button>
-      <button class="icon-btn" data-tool="rect" title="Dikdörtgen"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button>
-      <button class="icon-btn" data-tool="circle" title="Çember"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></button>
-      <button class="icon-btn" data-tool="coord" title="Koordinat Düzlemi"><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20"/><path d="M12 2l-2 3M12 2l2 3M22 12l-3-2M22 12l-3 2"/></svg></button>
-      <button class="icon-btn" data-tool="numberline" title="Sayı Doğrusu"><svg viewBox="0 0 24 24"><path d="M2 12h20"/><path d="M20 12l-3-2M20 12l-3 2"/><path d="M6 9v6M10 9v6M14 9v6M18 9v6"/></svg></button>
+    <div class="tb-group" style="position:relative;">
+      <button class="icon-btn" id="pentype-btn" title="Kalem Türü" style="width:auto;padding:0 8px;">✒️</button>
+      <div id="pentype-popover" class="dropdown" style="display:none;position:fixed;min-width:190px;padding:6px;">
+        <div class="dd-item" data-pentype="ballpoint">🖊️ Tükenmez Kalem</div>
+        <div class="dd-item" data-pentype="pencil">✏️ Kurşun Kalem</div>
+        <div class="dd-item" data-pentype="fountain">🖋️ Dolma Kalem</div>
+      </div>
     </div>
     <div class="tb-group">
       <button class="icon-btn" data-tool="text" title="Metin"><svg viewBox="0 0 24 24"><path d="M5 5h14M12 5v14"/></svg></button>
@@ -502,6 +518,18 @@ function showToast(msg, linkText, linkFn){
 
 /* ---------------- State ---------------- */
 const PAGE_W = 1280, PAGE_H = 800;
+const LINE_TOOL_DEFS = {
+  "line-segment": {variant:"segment", dashed:false},
+  "line-ray": {variant:"ray", dashed:false},
+  "line-inf": {variant:"infline", dashed:false},
+  "line-segment-dash": {variant:"segment", dashed:true},
+  "line-ray-dash": {variant:"ray", dashed:true},
+  "line-inf-dash": {variant:"infline", dashed:true},
+};
+function activateDrawTool(name, label){
+  state.tool = name; clearSelection(); syncToolUI();
+  showToast((label||"Araç")+" seçildi — tuvale çizin");
+}
 const state = {
   tool: "pen",
   color: "#15181f",
@@ -523,6 +551,7 @@ const state = {
   shapeRecognition: false,
   penOnly: false,
   smoothing: true,
+  penStyle: "ballpoint",
   theme: "dark",
   laserStrokes: [],
   gesture: null,
@@ -676,20 +705,84 @@ function strokePathSmooth(g, pts){
   g.stroke();
 }
 
+function drawArrowhead(g,x,y,angle,size,color){
+  g.save();
+  g.translate(x,y); g.rotate(angle);
+  g.fillStyle=color;
+  g.beginPath(); g.moveTo(0,0); g.lineTo(-size,-size*0.42); g.lineTo(-size,size*0.42); g.closePath(); g.fill();
+  g.restore();
+}
+function clipRayToPage(x1,y1,x2,y2,W,H){
+  let dx=x2-x1, dy=y2-y1;
+  if(Math.abs(dx)<1e-6 && Math.abs(dy)<1e-6) return {x:x2,y:y2};
+  let tMax = Infinity;
+  if(dx>0) tMax = Math.min(tMax,(W-x1)/dx);
+  else if(dx<0) tMax = Math.min(tMax,(0-x1)/dx);
+  if(dy>0) tMax = Math.min(tMax,(H-y1)/dy);
+  else if(dy<0) tMax = Math.min(tMax,(0-y1)/dy);
+  if(!isFinite(tMax) || tMax<1) tMax=1;
+  return {x:x1+dx*tMax, y:y1+dy*tMax};
+}
+function drawFountainStroke(g,o){
+  const pts=o.points; if(pts.length<2) return;
+  g.strokeStyle=o.color; g.lineCap="round"; g.lineJoin="round";
+  const dists=[];
+  for(let i=1;i<pts.length;i++) dists.push(Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y));
+  const maxD=Math.max(1,...dists), minD=Math.min(...dists);
+  for(let i=1;i<pts.length;i++){
+    const d=dists[i-1];
+    const t = maxD>minD ? (d-minD)/(maxD-minD) : 0;
+    const w = o.size*(1.6-t*1.0);
+    g.lineWidth=Math.max(1,w);
+    g.beginPath(); g.moveTo(pts[i-1].x,pts[i-1].y); g.lineTo(pts[i].x,pts[i].y); g.stroke();
+  }
+}
 function drawObject(g, o){
   g.save();
   if(o.type==="path" || o.type==="highlighter"){
-    g.strokeStyle = o.color; g.lineWidth = o.size; g.lineCap="round"; g.lineJoin="round";
-    if(o.type==="highlighter"){ g.globalAlpha=0.35; g.lineWidth=o.size*2.2; }
-    strokePathSmooth(g, o.points);
+    if(o.type==="highlighter"){
+      g.strokeStyle=o.color; g.lineWidth=o.size*2.2; g.lineCap="round"; g.lineJoin="round"; g.globalAlpha=0.35;
+      strokePathSmooth(g, o.points);
+    } else if(o.penStyle==="pencil"){
+      g.strokeStyle=o.color; g.lineCap="round"; g.lineJoin="round";
+      g.globalAlpha=0.6; g.lineWidth=Math.max(1,o.size*0.8);
+      strokePathSmooth(g,o.points);
+      g.globalAlpha=0.3; g.lineWidth=Math.max(1,o.size*0.5);
+      strokePathSmooth(g,o.points);
+    } else if(o.penStyle==="fountain"){
+      drawFountainStroke(g,o);
+    } else {
+      g.strokeStyle = o.color; g.lineWidth = o.size; g.lineCap="round"; g.lineJoin="round";
+      strokePathSmooth(g, o.points);
+    }
   } else if(o.type==="line"){
-    g.strokeStyle=o.color; g.lineWidth=o.size; g.lineCap="round";
-    g.beginPath(); g.moveTo(o.x1,o.y1); g.lineTo(o.x2,o.y2); g.stroke();
+    const variant=o.variant||"segment";
+    let dx1=o.x1,dy1=o.y1,dx2=o.x2,dy2=o.y2;
+    if(variant==="ray"){ const e=clipRayToPage(o.x1,o.y1,o.x2,o.y2,PAGE_W,PAGE_H); dx2=e.x; dy2=e.y; }
+    else if(variant==="infline"){
+      const e2=clipRayToPage(o.x1,o.y1,o.x2,o.y2,PAGE_W,PAGE_H);
+      const e1=clipRayToPage(o.x2,o.y2,o.x1,o.y1,PAGE_W,PAGE_H);
+      dx1=e1.x; dy1=e1.y; dx2=e2.x; dy2=e2.y;
+    }
+    g.strokeStyle=o.color; g.lineWidth=o.size; g.lineCap=o.dashed?"butt":"round";
+    if(o.dashed) g.setLineDash([Math.max(6,o.size*1.6), Math.max(5,o.size*1.3)]);
+    g.beginPath(); g.moveTo(dx1,dy1); g.lineTo(dx2,dy2); g.stroke();
+    g.setLineDash([]);
+    const headLen=Math.max(10,o.size*2.2);
+    if(variant==="ray" || variant==="infline"){
+      drawArrowhead(g,dx2,dy2, Math.atan2(o.y2-o.y1,o.x2-o.x1), headLen, o.color);
+    }
+    if(variant==="infline"){
+      drawArrowhead(g,dx1,dy1, Math.atan2(o.y1-o.y2,o.x1-o.x2), headLen, o.color);
+    }
   } else if(o.type==="angle"){
     g.strokeStyle=o.color; g.lineWidth=o.size; g.lineCap="round";
     g.beginPath(); g.moveTo(o.x1,o.y1); g.lineTo(o.cx,o.cy); g.lineTo(o.x2,o.y2); g.stroke();
     const a1=Math.atan2(o.x1-o.cx,o.y1-o.cy), a2=Math.atan2(o.x2-o.cx,o.y2-o.cy);
     g.beginPath(); g.arc(o.cx,o.cy,30,-a1+Math.PI/2,-a2+Math.PI/2); g.strokeStyle=o.color; g.lineWidth=1.5; g.stroke();
+    const headLen=Math.max(10,o.size*2.2);
+    drawArrowhead(g,o.x1,o.y1, Math.atan2(o.y1-o.cy,o.x1-o.cx), headLen, o.color);
+    drawArrowhead(g,o.x2,o.y2, Math.atan2(o.y2-o.cy,o.x2-o.cx), headLen, o.color);
   } else if(o.type==="rect"){
     g.strokeStyle=o.color; g.lineWidth=o.size;
     g.strokeRect(Math.min(o.x1,o.x2), Math.min(o.y1,o.y2), Math.abs(o.x2-o.x1), Math.abs(o.y2-o.y1));
@@ -715,20 +808,30 @@ function drawObject(g, o){
 }
 function drawCoord(g,o){
   const s=o.scale||40;
+  const xL=o.cx-s*7, xR=o.cx+s*7, yT=o.cy-s*5, yB=o.cy+s*5;
   g.strokeStyle=o.color; g.lineWidth=Math.max(1.2,o.size*0.4);
-  g.beginPath(); g.moveTo(o.cx-s*7,o.cy); g.lineTo(o.cx+s*7,o.cy); g.moveTo(o.cx,o.cy-s*5); g.lineTo(o.cx,o.cy+s*5); g.stroke();
+  g.beginPath(); g.moveTo(xL,o.cy); g.lineTo(xR,o.cy); g.moveTo(o.cx,yT); g.lineTo(o.cx,yB); g.stroke();
+  const headLen=Math.max(9,(o.size||4)*1.8);
+  drawArrowhead(g,xR,o.cy,0,headLen,o.color);
+  drawArrowhead(g,xL,o.cy,Math.PI,headLen,o.color);
+  drawArrowhead(g,o.cx,yT,-Math.PI/2,headLen,o.color);
+  drawArrowhead(g,o.cx,yB,Math.PI/2,headLen,o.color);
   g.font="11px Arial"; g.textAlign="center";
   for(let i=-6;i<=6;i++){ if(i===0) continue; g.beginPath(); g.moveTo(o.cx+i*s,o.cy-4); g.lineTo(o.cx+i*s,o.cy+4); g.stroke(); g.fillStyle=o.color; g.fillText(String(i), o.cx+i*s, o.cy+16); }
   g.textAlign="right";
   for(let i=-4;i<=4;i++){ if(i===0) continue; g.beginPath(); g.moveTo(o.cx-4,o.cy+i*s); g.lineTo(o.cx+4,o.cy+i*s); g.stroke(); g.fillStyle=o.color; g.fillText(String(-i), o.cx-8, o.cy+i*s+4); }
   g.textAlign="left";
   g.fillStyle=o.color; g.font="13px Arial";
-  g.fillText("x", o.cx+s*7+6, o.cy+4); g.fillText("y", o.cx-4, o.cy-s*5-8);
+  g.fillText("x", xR+headLen+4, o.cy+4); g.fillText("y", o.cx-4, yT-headLen-4);
 }
 function drawNumberline(g,o){
   const s=o.scale||40;
+  const xL=o.cx-s*8, xR=o.cx+s*8;
   g.strokeStyle=o.color; g.lineWidth=Math.max(1.2,o.size*0.4);
-  g.beginPath(); g.moveTo(o.cx-s*8,o.cy); g.lineTo(o.cx+s*8,o.cy); g.stroke();
+  g.beginPath(); g.moveTo(xL,o.cy); g.lineTo(xR,o.cy); g.stroke();
+  const headLen=Math.max(9,(o.size||4)*1.8);
+  drawArrowhead(g,xR,o.cy,0,headLen,o.color);
+  drawArrowhead(g,xL,o.cy,Math.PI,headLen,o.color);
   g.font="12px Arial"; g.fillStyle=o.color; g.textAlign="center";
   for(let i=-8;i<=8;i++){
     const x=o.cx+i*s;
@@ -772,8 +875,12 @@ function poly2dBounds(o){
   pts.forEach(([x,y])=>{minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);});
   return {x:minX-6,y:minY-6,w:(maxX-minX)+12,h:(maxY-minY)+12};
 }
-const POLY3D_NAMES = {cube:"Küp",cuboid:"Dikdörtgenler Prizması",triprism:"Üçgen Prizma",sqpyramid:"Kare Piramit",
-  tripyramid:"Üçgen Piramit",cylinder:"Silindir",cone:"Koni",sphere:"Küre"};
+const POLY3D_NAMES = {cube:"Küp",cuboid:"Dikdörtgenler Prizması",sqprism:"Kare Prizma",triprism:"Üçgen Prizma",sqpyramid:"Kare Piramit",
+  rectpyramid:"Dikdörtgen Piramit",tripyramid:"Üçgen Piramit",tetrahedron:"Düzgün Dörtyüzlü",cylinder:"Silindir",cone:"Koni",sphere:"Küre",
+  conefrustum:"Kesik Koni",pyramidfrustum:"Kesik Piramit",spherefrustum:"Kesik Küre"};
+function obliqueSquare(cx,cy,s){
+  return [[-s,0.25*s],[0,0.65*s],[s,0.25*s],[0,-0.15*s]].map(([x,y])=>[cx+x,cy+y]);
+}
 function drawPoly3d(g,o){
   const s=o.scale||70, cx=o.cx, cy=o.cy, lw=Math.max(1.2,o.size*0.4);
   g.strokeStyle=o.color; g.lineWidth=lw;
@@ -781,8 +888,9 @@ function drawPoly3d(g,o){
   function poly(pts,dashed){ g.save(); if(dashed) g.setLineDash([5,4]); g.beginPath(); g.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++) g.lineTo(pts[i][0],pts[i][1]); g.closePath(); g.stroke(); g.restore(); }
   function ellipseArc(ecx,ecy,rx,ry,a1,a2,dashed){ g.save(); if(dashed) g.setLineDash([5,4]); g.beginPath(); g.ellipse(ecx,ecy,rx,ry,0,a1,a2); g.stroke(); g.restore(); }
 
-  if(o.kind==="cube" || o.kind==="cuboid"){
-    const hw=s, hh = o.kind==="cuboid"? s*0.62 : s;
+  if(o.kind==="cube" || o.kind==="cuboid" || o.kind==="sqprism"){
+    const hw = o.kind==="sqprism"? s*0.55 : s;
+    const hh = o.kind==="cuboid"? s*0.62 : (o.kind==="sqprism"? s*1.1 : s);
     const d = {x:s*0.45,y:-s*0.32};
     const F=[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([x,y])=>[cx+x,cy+y]);
     const B=F.map(([x,y])=>[x+d.x,y+d.y]);
@@ -827,6 +935,48 @@ function drawPoly3d(g,o){
   } else if(o.kind==="sphere"){
     g.beginPath(); g.arc(cx,cy,s,0,2*Math.PI); g.stroke();
     ellipseArc(cx,cy,s,s*0.3,0,2*Math.PI,true);
+  } else if(o.kind==="tetrahedron"){
+    const base=[[-s*0.9,0.4*s],[s*0.9,0.4*s],[0,-0.45*s]].map(([x,y])=>[cx+x,cy+y]);
+    const apex=[cx,cy-s*1.05];
+    seg(base[0][0],base[0][1],base[1][0],base[1][1],false);
+    seg(base[1][0],base[1][1],base[2][0],base[2][1],true);
+    seg(base[2][0],base[2][1],base[0][0],base[0][1],true);
+    base.forEach(([x,y])=> seg(apex[0],apex[1],x,y,false));
+  } else if(o.kind==="rectpyramid"){
+    const base=[[-s*1.3,0.18*s],[0,0.5*s],[s*1.3,0.18*s],[0,-0.12*s]].map(([x,y])=>[cx+x,cy+y]);
+    const apex=[cx,cy-s*1.1];
+    seg(base[0][0],base[0][1],base[1][0],base[1][1],false);
+    seg(base[1][0],base[1][1],base[2][0],base[2][1],false);
+    seg(base[2][0],base[2][1],base[3][0],base[3][1],true);
+    seg(base[3][0],base[3][1],base[0][0],base[0][1],true);
+    base.forEach(([x,y])=> seg(apex[0],apex[1],x,y,false));
+  } else if(o.kind==="conefrustum"){
+    const rxTop=s*0.42, rxBot=s*0.78, ry1=s*0.14, ry2=s*0.26, topY=cy-s*0.6, botY=cy+s*0.6;
+    ellipseArc(cx,botY,rxBot,ry2,Math.PI,2*Math.PI,true);
+    ellipseArc(cx,botY,rxBot,ry2,0,Math.PI,false);
+    seg(cx-rxTop,topY,cx-rxBot,botY,false);
+    seg(cx+rxTop,topY,cx+rxBot,botY,false);
+    ellipseArc(cx,topY,rxTop,ry1,0,2*Math.PI,false);
+  } else if(o.kind==="pyramidfrustum"){
+    const bottom = obliqueSquare(cx, cy+s*0.5, s*0.95);
+    const top = obliqueSquare(cx, cy-s*0.5, s*0.45);
+    seg(bottom[0][0],bottom[0][1],bottom[1][0],bottom[1][1],false);
+    seg(bottom[1][0],bottom[1][1],bottom[2][0],bottom[2][1],false);
+    seg(bottom[2][0],bottom[2][1],bottom[3][0],bottom[3][1],true);
+    seg(bottom[3][0],bottom[3][1],bottom[0][0],bottom[0][1],true);
+    seg(top[0][0],top[0][1],top[1][0],top[1][1],false);
+    seg(top[1][0],top[1][1],top[2][0],top[2][1],false);
+    seg(top[2][0],top[2][1],top[3][0],top[3][1],true);
+    seg(top[3][0],top[3][1],top[0][0],top[0][1],true);
+    for(let i=0;i<4;i++) seg(bottom[i][0],bottom[i][1],top[i][0],top[i][1], i===3);
+  } else if(o.kind==="spherefrustum"){
+    const r=s*0.85, cutY=cy+r*0.35, ry=r*0.3;
+    const rxCut = Math.sqrt(Math.max(r*r*0.3, r*r-(cutY-cy)*(cutY-cy)*0.6));
+    g.beginPath(); g.arc(cx,cy,r,Math.PI,2*Math.PI); g.stroke();
+    seg(cx-r,cy,cx-rxCut,cutY,false);
+    seg(cx+r,cy,cx+rxCut,cutY,false);
+    ellipseArc(cx,cutY,rxCut,ry,Math.PI,2*Math.PI,true);
+    ellipseArc(cx,cutY,rxCut,ry,0,Math.PI,false);
   }
 }
 function poly3dBounds(o){
@@ -896,10 +1046,20 @@ function getObjectBounds(o){
     case "path": case "highlighter": {
       let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
       o.points.forEach(p=>{minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y);});
-      const pad=o.size;
+      const pad=o.size*(o.penStyle==="fountain"?1.6:1);
       return {x:minX-pad,y:minY-pad,w:(maxX-minX)+pad*2,h:(maxY-minY)+pad*2};
     }
-    case "line": case "angle":
+    case "line": {
+      let x1=o.x1,y1=o.y1,x2=o.x2,y2=o.y2;
+      if(o.variant==="ray"){ const e=clipRayToPage(x1,y1,x2,y2,PAGE_W,PAGE_H); x2=e.x; y2=e.y; }
+      else if(o.variant==="infline"){
+        const e2=clipRayToPage(x1,y1,x2,y2,PAGE_W,PAGE_H);
+        const e1=clipRayToPage(x2,y2,x1,y1,PAGE_W,PAGE_H);
+        x1=e1.x; y1=e1.y; x2=e2.x; y2=e2.y;
+      }
+      return {x:Math.min(x1,x2)-10,y:Math.min(y1,y2)-10,w:Math.abs(x2-x1)+20,h:Math.abs(y2-y1)+20};
+    }
+    case "angle":
       return {x:Math.min(o.x1,o.x2,o.cx??o.x1)-10,y:Math.min(o.y1,o.y2,o.cy??o.y1)-10,
         w:Math.abs((o.x2)-(o.x1))+20, h:Math.abs((o.y2)-(o.y1))+20};
     case "rect":
@@ -1068,6 +1228,25 @@ $$(".size-num-btn").forEach(b=>{
   b.onclick = ()=> setSize(b.dataset.size);
 });
 setSize(state.size);
+function setPenStyle(st){
+  state.penStyle = st;
+  state.tool = "pen"; clearSelection(); syncToolUI();
+  $("#pentype-popover").style.display="none";
+}
+$("#pentype-btn").onclick = (e)=>{
+  e.stopPropagation();
+  const pop = $("#pentype-popover");
+  const willOpen = (pop.style.display==="none"||!pop.style.display);
+  if(willOpen){
+    const r = $("#pentype-btn").getBoundingClientRect();
+    pop.style.top = (r.bottom+6)+"px";
+    pop.style.left = r.left+"px";
+  }
+  pop.style.display = willOpen ? "block" : "none";
+};
+$("#pentype-popover").onclick = (e)=> e.stopPropagation();
+document.addEventListener("click", ()=>{ $("#pentype-popover").style.display="none"; });
+$$("[data-pentype]").forEach(b=>{ b.onclick = ()=> setPenStyle(b.dataset.pentype); });
 $$("[data-tool]").forEach(b=>{
   b.onclick = ()=>{
     $$("[data-tool]").forEach(x=>x.classList.remove("active"));
@@ -1247,9 +1426,10 @@ function onPointerDown(e){
   }
 
   if(tool==="pen" || tool==="highlighter"){
-    state.activeStroke = { type: tool==="highlighter"?"highlighter":"path", color: state.color, size: state.size, points:[p] };
-  } else if(tool==="line"){
-    state.activeStroke = { type:"line", color:state.color, size:state.size, x1:p.x,y1:p.y,x2:p.x,y2:p.y };
+    state.activeStroke = { type: tool==="highlighter"?"highlighter":"path", color: state.color, size: state.size, points:[p], penStyle: tool==="pen"?state.penStyle:undefined };
+  } else if(LINE_TOOL_DEFS[tool]){
+    const def = LINE_TOOL_DEFS[tool];
+    state.activeStroke = { type:"line", color:state.color, size:state.size, x1:p.x,y1:p.y,x2:p.x,y2:p.y, variant:def.variant, dashed:def.dashed };
   } else if(tool==="angle"){
     state.activeStroke = { type:"angle", color:state.color, size:state.size, x1:p.x,y1:p.y,cx:p.x,cy:p.y,x2:p.x,y2:p.y, _stage:0 };
   } else if(tool==="rect"){
@@ -1488,16 +1668,27 @@ function handleMenuAction(act){
     case "measure-protractor": addMeasureTool("protractor"); break;
     case "measure-compass": addMeasureTool("compass"); break;
 
+    case "draw-line-segment": activateDrawTool("line-segment","Doğru Parçası"); break;
+    case "draw-line-ray": activateDrawTool("line-ray","Işın"); break;
+    case "draw-line-inf": activateDrawTool("line-inf","Doğru"); break;
+    case "draw-line-segment-dash": activateDrawTool("line-segment-dash","Kesikli Doğru Parçası"); break;
+    case "draw-line-ray-dash": activateDrawTool("line-ray-dash","Kesikli Işın"); break;
+    case "draw-line-inf-dash": activateDrawTool("line-inf-dash","Kesikli Doğru"); break;
+    case "draw-rect": activateDrawTool("rect","Dikdörtgen"); break;
+    case "draw-circle": activateDrawTool("circle","Çember"); break;
+    case "draw-angle": activateDrawTool("angle","Açı"); break;
+
     case "shape2d-square": case "shape2d-triangle": case "shape2d-righttriangle":
     case "shape2d-equitriangle": case "shape2d-parallelogram": case "shape2d-rhombus":
     case "shape2d-kite": case "shape2d-trapezoid": case "shape2d-pentagon": case "shape2d-hexagon":
       insertShape2D(act.replace("shape2d-","")); break;
-    case "shape2d-angle": insertAngleShape(); break;
     case "shape2d-numberline": insertNumberlineShape(); break;
     case "shape2d-coord": insertCoordShape(); break;
 
-    case "shape3d-cube": case "shape3d-cuboid": case "shape3d-triprism": case "shape3d-sqpyramid":
-    case "shape3d-tripyramid": case "shape3d-cylinder": case "shape3d-cone": case "shape3d-sphere":
+    case "shape3d-cube": case "shape3d-cuboid": case "shape3d-sqprism": case "shape3d-triprism":
+    case "shape3d-sqpyramid": case "shape3d-rectpyramid": case "shape3d-tripyramid": case "shape3d-tetrahedron":
+    case "shape3d-cylinder": case "shape3d-cone": case "shape3d-sphere":
+    case "shape3d-conefrustum": case "shape3d-pyramidfrustum": case "shape3d-spherefrustum":
       insertShape3D(act.replace("shape3d-","")); break;
   }
 }
