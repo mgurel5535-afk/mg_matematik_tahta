@@ -177,6 +177,7 @@
         <div class="dd-item" data-act="file-saveas"><span class="dd-ic">⬇️</span>Farklı Kaydet...</div>
         <div class="dd-sep"></div>
         <div class="dd-item" data-act="file-media"><span class="dd-ic">🖼️</span>Resim / Video / Ses Ekle...<span class="kbd">Ctrl+M</span></div>
+        <div class="dd-item" data-act="file-pdf-import"><span class="dd-ic">📑</span>PDF / Resim Sayfası Ekle...</div>
         <div class="dd-item" data-act="file-bg"><span class="dd-ic">🎨</span>Sayfa Arka Planı...</div>
         <div class="dd-sep"></div>
         <div class="dd-item" data-act="file-pdf"><span class="dd-ic">📄</span>PDF Olarak İndir...</div>
@@ -220,7 +221,7 @@
       <button class="menu-btn">Araçlar</button>
       <div class="dropdown">
         <div class="dd-item" data-act="tool-pen-settings"><span class="dd-ic">✒️</span>Kalem ve Dokunma...</div>
-        <div class="dd-item" data-act="tool-theme"><span class="dd-ic">⚙️</span>Tema: <span id="theme-label">Koyu</span></div>
+        <div class="dd-item" data-act="tool-theme"><span class="dd-ic">⚙️</span>Tema: <span id="theme-label">Açık</span></div>
         <div class="dd-sep"></div>
         <div class="dd-item" data-act="toggle-shape-recog"><span class="dd-check" id="chk-shape">☐</span>Şekil Tanıma</div>
         <div class="dd-sep"></div>
@@ -358,19 +359,19 @@
       </div>
     </div>
     <div class="tb-group">
-      <button class="icon-btn" data-tool="select" title="Seç"><svg viewBox="0 0 24 24"><path d="M4 3l7 17 2-7 7-2z"/></svg></button>
+      <button class="icon-btn" data-tool="select" title="Seç ve Taşı"><svg viewBox="0 0 24 24"><path d="M4 3l7 17 2-7 7-2z"/></svg></button>
+      <button class="icon-btn" data-tool="hand" title="El (Tahtayı Kaydır)"><svg viewBox="0 0 24 24"><path d="M8 13V6a1.4 1.4 0 0 1 2.8 0v5.5M10.8 11V4.5a1.4 1.4 0 0 1 2.8 0V11M13.6 11.2V5.5a1.4 1.4 0 0 1 2.8 0v7M16.4 12.5V8.8a1.4 1.4 0 0 1 2.8 0V15a6 6 0 0 1-6 6h-1.2a6.5 6.5 0 0 1-5.2-2.6L4 14.8a1.5 1.5 0 0 1 2.3-1.9L8 14.6"/></svg></button>
       <button class="icon-btn" data-tool="lasso" title="Kement Seçim"><svg viewBox="0 0 24 24"><circle cx="12" cy="11" r="7"/><path d="M9 18l-1.5 3"/></svg></button>
-      <button class="icon-btn active" data-tool="pen" title="Kalem"><svg viewBox="0 0 24 24"><path d="M3 21l3-1 11-11-2-2L4 18z"/><path d="M14.5 6.5l3 3"/></svg></button>
-      <button class="icon-btn" data-tool="highlighter" title="Fosforlu Kalem"><svg viewBox="0 0 24 24"><path d="M3 21l2-5 9-9 3 3-9 9z"/><path d="M14 4l6 6"/></svg></button>
       <button class="icon-btn" data-tool="eraser" title="Silgi"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="12" height="7" rx="1.5" transform="rotate(-20 11 14)"/></svg></button>
       <button class="icon-btn" data-tool="laser" title="Lazer İşaretçi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
     </div>
     <div class="tb-group" style="position:relative;">
-      <button class="icon-btn" id="pentype-btn" title="Kalem Türü" style="width:auto;padding:0 8px;">✒️</button>
+      <button class="icon-btn active" id="pentype-btn" title="Kalem"><svg viewBox="0 0 24 24"><path d="M3 21l3-1 11-11-2-2L4 18z"/><path d="M14.5 6.5l3 3"/></svg></button>
       <div id="pentype-popover" class="dropdown" style="display:none;position:fixed;min-width:190px;padding:6px;">
         <div class="dd-item" data-pentype="ballpoint">🖊️ Tükenmez Kalem</div>
         <div class="dd-item" data-pentype="pencil">✏️ Kurşun Kalem</div>
         <div class="dd-item" data-pentype="fountain">🖋️ Dolma Kalem</div>
+        <div class="dd-item" data-pentype="highlighter">🖍️ Fosforlu Kalem</div>
       </div>
     </div>
     <div class="tb-group">
@@ -444,6 +445,8 @@
         <div class="bgopt selected" data-bg="white" title="Beyaz Tahta" style="background:#fff;"></div>
         <div class="bgopt" data-bg="lined" title="Düz Çizgili Tahta" style="background:#fff;background-image:linear-gradient(#94a3b8 1px,transparent 1px);background-size:100% 9px;"></div>
         <div class="bgopt" data-bg="isometric" title="İzometrik Tahta" style="background:#fff;background-image:repeating-linear-gradient(30deg,#94a3b8 0 1px,transparent 1px 10px),repeating-linear-gradient(150deg,#94a3b8 0 1px,transparent 1px 10px);"></div>
+        <div class="bgopt" data-bg="grid" title="Kareli Tahta" style="background:#fff;background-image:linear-gradient(#94a3b8 1px,transparent 1px),linear-gradient(90deg,#94a3b8 1px,transparent 1px);background-size:10px 10px;"></div>
+        <div class="bgopt" data-bg="dot" title="Noktalı Tahta" style="background:#fff;background-image:radial-gradient(#94a3b8 1.2px,transparent 1.4px);background-size:10px 10px;"></div>
         <div class="bgopt" data-bg="dark" title="Karatahta" style="background:#111726;"></div>
       </div>
     </div>
@@ -552,7 +555,7 @@ const state = {
   penOnly: false,
   smoothing: true,
   penStyle: "ballpoint",
-  theme: "dark",
+  theme: "light",
   laserStrokes: [],
   gesture: null,
   mediaEls: [],            // DOM overlay media elements {id,el,x,y,w,h,page}
@@ -1249,10 +1252,9 @@ document.addEventListener("click", ()=>{ $("#pentype-popover").style.display="no
 $$("[data-pentype]").forEach(b=>{ b.onclick = ()=> setPenStyle(b.dataset.pentype); });
 $$("[data-tool]").forEach(b=>{
   b.onclick = ()=>{
-    $$("[data-tool]").forEach(x=>x.classList.remove("active"));
-    b.classList.add("active");
     state.tool = b.dataset.tool;
     clearSelection();
+    syncToolUI();
     if(state.tool==="text"){ openTextModal(); }
   };
 });
@@ -1399,6 +1401,11 @@ function onPointerDown(e){
   }
 
   const tool = state.tool;
+  if(tool==="hand"){
+    state.dragMode="pan";
+    state.panStart={x:e.clientX,y:e.clientY,ox:state.offsetX,oy:state.offsetY};
+    return;
+  }
   if(tool==="select" || tool==="lasso"){
     const idx = hitTest(p.x,p.y);
     if(idx>=0){
@@ -1425,8 +1432,9 @@ function onPointerDown(e){
     render(); return;
   }
 
-  if(tool==="pen" || tool==="highlighter"){
-    state.activeStroke = { type: tool==="highlighter"?"highlighter":"path", color: state.color, size: state.size, points:[p], penStyle: tool==="pen"?state.penStyle:undefined };
+  if(tool==="pen"){
+    const style = state.penStyle||"ballpoint";
+    state.activeStroke = { type: style==="highlighter"?"highlighter":"path", color: state.color, size: state.size, points:[p], penStyle: style };
   } else if(LINE_TOOL_DEFS[tool]){
     const def = LINE_TOOL_DEFS[tool];
     state.activeStroke = { type:"line", color:state.color, size:state.size, x1:p.x,y1:p.y,x2:p.x,y2:p.y, variant:def.variant, dashed:def.dashed };
@@ -1460,6 +1468,13 @@ function onPointerMove(e){
   state.pointers.set(e.pointerId,p);
 
   if(state.gesture){ updateGesture(); return; }
+
+  if(state.dragMode==="pan"){
+    state.offsetX = state.panStart.ox + (e.clientX-state.panStart.x);
+    state.offsetY = state.panStart.oy + (e.clientY-state.panStart.y);
+    applyTransform();
+    return;
+  }
 
   if(state.dragMode==="marquee"){
     state.marquee.x2=p.x; state.marquee.y2=p.y;
@@ -1500,6 +1515,8 @@ function onPointerUp(e){
   state.pointers.delete(e.pointerId);
   if(state.pointers.size<2 && state.gesture){ state.gesture=null; }
   if(state.pointers.size>0) return;
+
+  if(state.dragMode==="pan"){ state.dragMode=null; return; }
 
   if(state.dragMode==="move" || state.dragMode==="marquee"){
     if(state.dragMode==="move") pushHistoryLight();
@@ -1635,6 +1652,7 @@ function handleMenuAction(act){
     case "file-save": saveLocal(); showToast("Kaydedildi"); break;
     case "file-saveas": fileSaveAs(); break;
     case "file-media": $("#mediafileinput").click(); break;
+    case "file-pdf-import": $("#fileinput").click(); break;
     case "file-bg": $("#modal-bg").classList.add("show"); break;
     case "file-pdf": openPdfExport(); break;
 
@@ -1699,6 +1717,7 @@ function handleMenuAction(act){
 
 function syncToolUI(){
   $$("[data-tool]").forEach(b=> b.classList.toggle("active", b.dataset.tool===state.tool));
+  $("#pentype-btn").classList.toggle("active", state.tool==="pen");
 }
 
 function fileNew(){
@@ -1730,6 +1749,49 @@ $("#jsonfileinput").addEventListener("change",(e)=>{
 });
 
 /* media insert: images rasterize into canvas objects; video/audio become floating DOM elements */
+if(window.pdfjsLib){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+$("#fileinput").addEventListener("change", async (e)=>{
+  const files=[...e.target.files];
+  e.target.value="";
+  for(const f of files){
+    try{
+      if(f.type==="application/pdf"){
+        showToast("PDF yükleniyor...");
+        const buf = await f.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+        pushHistory();
+        for(let i=1;i<=pdf.numPages;i++){
+          const page = await pdf.getPage(i);
+          const baseVp = page.getViewport({scale:1});
+          const scale = Math.min(PAGE_W/baseVp.width, PAGE_H/baseVp.height)*2;
+          const vp = page.getViewport({scale});
+          const off = document.createElement("canvas");
+          off.width=Math.ceil(vp.width); off.height=Math.ceil(vp.height);
+          await page.render({canvasContext:off.getContext("2d"), viewport:vp}).promise;
+          const dataUrl = off.toDataURL("image/png");
+          const img = await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.src=dataUrl; });
+          const pg = { objects:[{type:"image",x:0,y:0,w:PAGE_W,h:PAGE_H,_img:img,_src:dataUrl}], background:"white" };
+          state.pages.splice(state.pageIndex+1,0,pg);
+          state.pageIndex++;
+        }
+        clearSelection(); renderAll(); markDirty();
+        showToast(pdf.numPages+" sayfalık PDF eklendi");
+      } else if(f.type.startsWith("image/")){
+        const img = await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.src=URL.createObjectURL(f); });
+        pushHistory();
+        const pg = { objects:[{type:"image",x:0,y:0,w:PAGE_W,h:PAGE_H,_img:img,_src:img.src}], background:"white" };
+        state.pages.splice(state.pageIndex+1,0,pg);
+        state.pageIndex++;
+        clearSelection(); renderAll(); markDirty();
+        showToast("Resim sayfası eklendi");
+      }
+    }catch(err){
+      showToast("Dosya eklenemedi: "+(err&&err.message?err.message:"bilinmeyen hata"));
+    }
+  }
+});
 $("#mediafileinput").addEventListener("change",(e)=>{
   const files=[...e.target.files];
   files.forEach(f=>{
@@ -2223,7 +2285,7 @@ $("#btn-pdf").onclick = openPdfExport;
 /* ---------------- Boot ---------------- */
 function boot(){
   loadLocal();
-  document.body.dataset.theme="dark";
+  document.body.dataset.theme=state.theme;
   fitToScreen();
   renderAll();
   updateUndoRedoBtns();
