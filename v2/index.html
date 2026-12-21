@@ -363,7 +363,14 @@
       <button class="icon-btn" data-tool="hand" title="El (Tahtayı Kaydır)"><svg viewBox="0 0 24 24"><path d="M8 13V6a1.4 1.4 0 0 1 2.8 0v5.5M10.8 11V4.5a1.4 1.4 0 0 1 2.8 0V11M13.6 11.2V5.5a1.4 1.4 0 0 1 2.8 0v7M16.4 12.5V8.8a1.4 1.4 0 0 1 2.8 0V15a6 6 0 0 1-6 6h-1.2a6.5 6.5 0 0 1-5.2-2.6L4 14.8a1.5 1.5 0 0 1 2.3-1.9L8 14.6"/></svg></button>
       <button class="icon-btn" data-tool="lasso" title="Kement Seçim"><svg viewBox="0 0 24 24"><circle cx="12" cy="11" r="7"/><path d="M9 18l-1.5 3"/></svg></button>
       <button class="icon-btn" data-tool="eraser" title="Silgi"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="12" height="7" rx="1.5" transform="rotate(-20 11 14)"/></svg></button>
-      <button class="icon-btn" data-tool="laser" title="Lazer İşaretçi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+    </div>
+    <div class="tb-group" style="position:relative;">
+      <button class="icon-btn" id="laserstyle-btn" title="Lazer İşaretçi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+      <div id="laserstyle-popover" class="dropdown" style="display:none;position:fixed;min-width:230px;padding:6px;">
+        <div class="dd-item" data-laserstyle="filled">● Yazan Lazer (Dolu) — 1sn sonra kaybolur</div>
+        <div class="dd-item" data-laserstyle="hollow">○ Yazan Lazer (Çerçeveli) — 1sn sonra kaybolur</div>
+        <div class="dd-item" data-laserstyle="follow">◎ Takip Eden Nokta — iz bırakmaz</div>
+      </div>
     </div>
     <div class="tb-group" style="position:relative;">
       <button class="icon-btn active" id="pentype-btn" title="Kalem"><svg viewBox="0 0 24 24"><path d="M3 21l3-1 11-11-2-2L4 18z"/><path d="M14.5 6.5l3 3"/></svg></button>
@@ -371,6 +378,8 @@
         <div class="dd-item" data-pentype="ballpoint">🖊️ Tükenmez Kalem</div>
         <div class="dd-item" data-pentype="pencil">✏️ Kurşun Kalem</div>
         <div class="dd-item" data-pentype="fountain">🖋️ Dolma Kalem</div>
+        <div class="dd-item" data-pentype="calligraphy">✒️ Kaligrafi Kalemi</div>
+        <div class="dd-item" data-pentype="brush">🖌️ Kaligrafi Fırçası</div>
         <div class="dd-item" data-pentype="highlighter">🖍️ Fosforlu Kalem</div>
       </div>
     </div>
@@ -557,6 +566,9 @@ const state = {
   penStyle: "ballpoint",
   theme: "light",
   laserStrokes: [],
+  laserStyle: "filled",
+  laserFollowPos: null,
+  rawPointers: new Map(),
   gesture: null,
   mediaEls: [],            // DOM overlay media elements {id,el,x,y,w,h,page}
 };
@@ -740,6 +752,35 @@ function drawFountainStroke(g,o){
     g.beginPath(); g.moveTo(pts[i-1].x,pts[i-1].y); g.lineTo(pts[i].x,pts[i].y); g.stroke();
   }
 }
+function drawCalligraphyNib(g,o){
+  const pts=o.points; if(pts.length<2) return;
+  g.strokeStyle=o.color; g.lineCap="round"; g.lineJoin="round";
+  const nibAngle = Math.PI/4;
+  for(let i=1;i<pts.length;i++){
+    const dx=pts[i].x-pts[i-1].x, dy=pts[i].y-pts[i-1].y;
+    const segAngle = Math.atan2(dy,dx);
+    const diff = Math.abs(Math.sin(segAngle-nibAngle));
+    const w = o.size*(0.35+diff*1.3);
+    g.lineWidth=Math.max(1,w);
+    g.beginPath(); g.moveTo(pts[i-1].x,pts[i-1].y); g.lineTo(pts[i].x,pts[i].y); g.stroke();
+  }
+}
+function drawCalligraphyBrush(g,o){
+  const pts=o.points; if(pts.length<2) return;
+  g.strokeStyle=o.color; g.lineCap="round"; g.lineJoin="round";
+  const dists=[];
+  for(let i=1;i<pts.length;i++) dists.push(Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y));
+  const maxD=Math.max(1,...dists), minD=Math.min(...dists);
+  for(let i=1;i<pts.length;i++){
+    const d=dists[i-1];
+    const t = maxD>minD ? (d-minD)/(maxD-minD) : 0;
+    const w = o.size*(2.4-t*1.8);
+    g.globalAlpha=0.85;
+    g.lineWidth=Math.max(1.5,w);
+    g.beginPath(); g.moveTo(pts[i-1].x,pts[i-1].y); g.lineTo(pts[i].x,pts[i].y); g.stroke();
+  }
+  g.globalAlpha=1;
+}
 function drawObject(g, o){
   g.save();
   if(o.type==="path" || o.type==="highlighter"){
@@ -754,6 +795,10 @@ function drawObject(g, o){
       strokePathSmooth(g,o.points);
     } else if(o.penStyle==="fountain"){
       drawFountainStroke(g,o);
+    } else if(o.penStyle==="calligraphy"){
+      drawCalligraphyNib(g,o);
+    } else if(o.penStyle==="brush"){
+      drawCalligraphyBrush(g,o);
     } else {
       g.strokeStyle = o.color; g.lineWidth = o.size; g.lineCap="round"; g.lineJoin="round";
       strokePathSmooth(g, o.points);
@@ -1049,7 +1094,7 @@ function getObjectBounds(o){
     case "path": case "highlighter": {
       let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
       o.points.forEach(p=>{minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y);});
-      const pad=o.size*(o.penStyle==="fountain"?1.6:1);
+      const pad=o.size*(o.penStyle==="fountain"?1.6:o.penStyle==="brush"?2.4:o.penStyle==="calligraphy"?1.7:1);
       return {x:minX-pad,y:minY-pad,w:(maxX-minX)+pad*2,h:(maxY-minY)+pad*2};
     }
     case "line": {
@@ -1101,17 +1146,30 @@ function render(){
   curPage().objects.forEach(o=>drawObject(g,o));
   if(state.activeStroke) drawObject(g, state.activeStroke);
 
-  // laser strokes (fade)
+  // laser strokes (fade) — "filled" and "hollow" leave a trail that fades 1s after being drawn
   const now = performance.now();
-  state.laserStrokes = state.laserStrokes.filter(l=> now-l.t < 2000);
-  state.laserStrokes.forEach(l=>{
-    const age = now-l.t;
-    const alpha = age<1500? 1 : Math.max(0,1-(age-1500)/500);
-    g.save(); g.globalAlpha=alpha;
+  if(state.laserStyle!=="follow"){
+    state.laserStrokes = state.laserStrokes.filter(l=> now-l.t < 1000);
+    state.laserStrokes.forEach(l=>{
+      const age = now-l.t;
+      const alpha = age<700? 1 : Math.max(0,1-(age-700)/300);
+      g.save(); g.globalAlpha=alpha;
+      if(state.laserStyle==="hollow"){
+        g.strokeStyle="#ef4458"; g.lineWidth=2.5;
+        g.beginPath(); g.arc(l.x,l.y,9,0,Math.PI*2); g.stroke();
+      } else {
+        g.fillStyle="#ef4458";
+        g.beginPath(); g.arc(l.x,l.y,9,0,Math.PI*2); g.fill();
+      }
+      g.restore();
+    });
+  } else if(state.laserFollowPos && state.tool==="laser"){
+    // "follow" — a dot tracks the pen live and leaves no trail
+    g.save();
     g.fillStyle="#ef4458";
-    g.beginPath(); g.arc(l.x,l.y,9,0,Math.PI*2); g.fill();
+    g.beginPath(); g.arc(state.laserFollowPos.x, state.laserFollowPos.y, 9, 0, Math.PI*2); g.fill();
     g.restore();
-  });
+  }
 
   // selection outlines
   state.selection.forEach(idx=>{
@@ -1248,8 +1306,26 @@ $("#pentype-btn").onclick = (e)=>{
   pop.style.display = willOpen ? "block" : "none";
 };
 $("#pentype-popover").onclick = (e)=> e.stopPropagation();
-document.addEventListener("click", ()=>{ $("#pentype-popover").style.display="none"; });
+document.addEventListener("click", ()=>{ $("#pentype-popover").style.display="none"; $("#laserstyle-popover").style.display="none"; });
 $$("[data-pentype]").forEach(b=>{ b.onclick = ()=> setPenStyle(b.dataset.pentype); });
+function setLaserStyle(st){
+  state.laserStyle = st;
+  state.tool = "laser"; state.laserFollowPos=null; clearSelection(); syncToolUI();
+  $("#laserstyle-popover").style.display="none";
+}
+$("#laserstyle-btn").onclick = (e)=>{
+  e.stopPropagation();
+  const pop = $("#laserstyle-popover");
+  const willOpen = (pop.style.display==="none"||!pop.style.display);
+  if(willOpen){
+    const r = $("#laserstyle-btn").getBoundingClientRect();
+    pop.style.top = (r.bottom+6)+"px";
+    pop.style.left = r.left+"px";
+  }
+  pop.style.display = willOpen ? "block" : "none";
+};
+$("#laserstyle-popover").onclick = (e)=> e.stopPropagation();
+$$("[data-laserstyle]").forEach(b=>{ b.onclick = ()=> setLaserStyle(b.dataset.laserstyle); });
 $$("[data-tool]").forEach(b=>{
   b.onclick = ()=>{
     state.tool = b.dataset.tool;
@@ -1394,6 +1470,7 @@ function onPointerDown(e){
   canvas.setPointerCapture(e.pointerId);
   const p = toCanvasXY(e.clientX,e.clientY);
   state.pointers.set(e.pointerId, p);
+  state.rawPointers.set(e.pointerId, {x:e.clientX,y:e.clientY});
 
   if(state.pointers.size===2){
     startGesture();
@@ -1428,6 +1505,7 @@ function onPointerDown(e){
     eraseAt(p); return;
   }
   if(tool==="laser"){
+    if(state.laserStyle==="follow"){ state.laserFollowPos=p; render(); return; }
     state.laserStrokes.push({x:p.x,y:p.y,t:performance.now()});
     render(); return;
   }
@@ -1461,11 +1539,15 @@ function onPointerDown(e){
 }
 function onPointerMove(e){
   if(!state.pointers.has(e.pointerId)) {
-    if(state.tool==="laser"){}
+    if(state.tool==="laser" && state.laserStyle==="follow"){
+      state.laserFollowPos = toCanvasXY(e.clientX,e.clientY);
+      render();
+    }
     return;
   }
   const p = toCanvasXY(e.clientX,e.clientY);
   state.pointers.set(e.pointerId,p);
+  state.rawPointers.set(e.pointerId, {x:e.clientX,y:e.clientY});
 
   if(state.gesture){ updateGesture(); return; }
 
@@ -1494,6 +1576,7 @@ function onPointerMove(e){
   }
 
   if(state.tool==="laser" && e.buttons){
+    if(state.laserStyle==="follow"){ state.laserFollowPos=p; render(); return; }
     state.laserStrokes.push({x:p.x,y:p.y,t:performance.now()});
     render(); return;
   }
@@ -1513,6 +1596,7 @@ function onPointerMove(e){
 }
 function onPointerUp(e){
   state.pointers.delete(e.pointerId);
+  state.rawPointers.delete(e.pointerId);
   if(state.pointers.size<2 && state.gesture){ state.gesture=null; }
   if(state.pointers.size>0) return;
 
@@ -1579,21 +1663,33 @@ function maybeRecognizeShape(o){
 
 /* pinch-zoom / two-finger pan */
 function startGesture(){
-  const pts = [...state.pointers.values()];
+  const raw = [...state.rawPointers.values()];
+  const rect = stageWrap.getBoundingClientRect();
+  const mid0 = {x:(raw[0].x+raw[1].x)/2, y:(raw[0].y+raw[1].y)/2};
   state.gesture = {
-    d0: Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y),
+    d0: Math.hypot(raw[0].x-raw[1].x, raw[0].y-raw[1].y),
     scale0: state.scale,
-    mid0: {x:(pts[0].x+pts[1].x)/2, y:(pts[0].y+pts[1].y)/2},
-    offset0: {x:state.offsetX,y:state.offsetY}
+    offset0: {x:state.offsetX,y:state.offsetY},
+    // canvas-space point currently under the two-finger midpoint — stays anchored under the fingers
+    anchor: {
+      x: (mid0.x-rect.left-state.offsetX)/state.scale,
+      y: (mid0.y-rect.top-state.offsetY)/state.scale
+    }
   };
   state.activeStroke=null;
 }
 function updateGesture(){
-  const pts = [...state.pointers.values()];
-  if(pts.length<2) return;
-  const d = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+  const raw = [...state.rawPointers.values()];
+  if(raw.length<2) return;
+  const rect = stageWrap.getBoundingClientRect();
+  const d = Math.hypot(raw[0].x-raw[1].x, raw[0].y-raw[1].y);
   const ratio = d/state.gesture.d0;
-  state.scale = Math.max(0.2,Math.min(3,state.gesture.scale0*ratio));
+  const newScale = Math.max(0.2,Math.min(3,state.gesture.scale0*ratio));
+  const midNow = {x:(raw[0].x+raw[1].x)/2, y:(raw[0].y+raw[1].y)/2};
+  state.scale = newScale;
+  // re-anchor so the same canvas point stays under the fingers' current midpoint (pinch-zoom + two-finger pan together)
+  state.offsetX = (midNow.x-rect.left) - state.gesture.anchor.x*newScale;
+  state.offsetY = (midNow.y-rect.top) - state.gesture.anchor.y*newScale;
   applyTransform(); render();
 }
 
@@ -1718,6 +1814,8 @@ function handleMenuAction(act){
 function syncToolUI(){
   $$("[data-tool]").forEach(b=> b.classList.toggle("active", b.dataset.tool===state.tool));
   $("#pentype-btn").classList.toggle("active", state.tool==="pen");
+  $("#laserstyle-btn").classList.toggle("active", state.tool==="laser");
+  if(state.tool!=="laser"){ state.laserFollowPos=null; render(); }
 }
 
 function fileNew(){
