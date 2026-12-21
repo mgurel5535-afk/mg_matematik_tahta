@@ -70,6 +70,8 @@
   .size-dot-btn{display:flex;align-items:center;justify-content:center;width:26px;height:34px;border-radius:7px;border:none;background:transparent;cursor:pointer;}
   .size-dot-btn:hover,.size-dot-btn.active{background:var(--line);}
   .size-dot{border-radius:50%;background:var(--text);}
+  .size-num-btn{flex:1 0 20%;background:var(--line);border:none;color:var(--text);border-radius:7px;padding:7px 0;font-size:12.5px;cursor:pointer;}
+  .size-num-btn:hover,.size-num-btn.active{background:var(--accent);color:#06202a;font-weight:700;}
 
   /* ===== Body layout ===== */
   #body{flex:1;display:flex;min-height:0;}
@@ -283,10 +285,25 @@
         </div>
       </div>
     </div>
-    <div class="tb-group">
-      <button class="size-dot-btn" data-size="3"><span class="size-dot" style="width:4px;height:4px;"></span></button>
-      <button class="size-dot-btn active" data-size="7"><span class="size-dot" style="width:8px;height:8px;"></span></button>
-      <button class="size-dot-btn" data-size="14"><span class="size-dot" style="width:14px;height:14px;"></span></button>
+    <div class="tb-group" style="position:relative;">
+      <button class="icon-btn" id="size-btn" title="Kalınlık" style="width:auto;padding:0 8px;gap:6px;">
+        <span class="size-dot" id="size-btn-dot" style="width:8px;height:8px;"></span>
+        <span id="size-btn-label" style="font-size:12px;">7</span>
+      </button>
+      <div id="size-popover" class="dropdown" style="display:none;min-width:260px;padding:14px;">
+        <div style="font-size:12.5px;color:var(--text-dim);margin-bottom:8px;">Kalınlık: <b id="size-pop-val" style="color:var(--text);">7</b> px</div>
+        <input type="range" id="size-slider" min="1" max="40" value="7" style="width:100%;margin-bottom:12px;" />
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button class="size-num-btn" data-size="2">2</button>
+          <button class="size-num-btn" data-size="4">4</button>
+          <button class="size-num-btn" data-size="6">6</button>
+          <button class="size-num-btn" data-size="9">9</button>
+          <button class="size-num-btn" data-size="12">12</button>
+          <button class="size-num-btn" data-size="16">16</button>
+          <button class="size-num-btn" data-size="20">20</button>
+          <button class="size-num-btn" data-size="28">28</button>
+        </div>
+      </div>
     </div>
     <div class="tb-group">
       <button class="icon-btn" data-tool="select" title="Seç"><svg viewBox="0 0 24 24"><path d="M4 3l7 17 2-7 7-2z"/></svg></button>
@@ -824,13 +841,29 @@ $$(".swatch").forEach(sw=>{
     $(".tb-group .swatch:first-child").style.background = state.color;
   };
 });
-$$(".size-dot-btn").forEach(b=>{
-  b.onclick = ()=>{
-    $$(".size-dot-btn").forEach(x=>x.classList.remove("active"));
-    b.classList.add("active");
-    state.size = parseInt(b.dataset.size,10);
-  };
+function setSize(v){
+  v = Math.max(1, Math.min(40, parseInt(v,10)||1));
+  state.size = v;
+  const dotPx = Math.max(3, Math.min(22, v));
+  $("#size-btn-dot").style.width = dotPx+"px";
+  $("#size-btn-dot").style.height = dotPx+"px";
+  $("#size-btn-label").textContent = v;
+  $("#size-pop-val").textContent = v;
+  $("#size-slider").value = v;
+  $$(".size-num-btn").forEach(x=> x.classList.toggle("active", parseInt(x.dataset.size,10)===v));
+}
+$("#size-btn").onclick = (e)=>{
+  e.stopPropagation();
+  const pop = $("#size-popover");
+  pop.style.display = (pop.style.display==="none"||!pop.style.display) ? "block" : "none";
+};
+$("#size-popover").onclick = (e)=> e.stopPropagation();
+document.addEventListener("click", ()=>{ $("#size-popover").style.display="none"; });
+$("#size-slider").addEventListener("input", (e)=> setSize(e.target.value));
+$$(".size-num-btn").forEach(b=>{
+  b.onclick = ()=> setSize(b.dataset.size);
 });
+setSize(state.size);
 $$("[data-tool]").forEach(b=>{
   b.onclick = ()=>{
     $$("[data-tool]").forEach(x=>x.classList.remove("active"));
