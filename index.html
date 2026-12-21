@@ -1,926 +1,2489 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MG Matematik Akıllı Tahta</title>
-  <meta name="claude:search" content="Dokunmatik kalemle yazı yazılan dijital akıllı tahta / whiteboard uygulaması. Kalem, fosforlu kalem, silgi, lazer işaretçi, doğru/açı/dikdörtgen/çember, koordinat düzlemi ve sayı doğrusu araçları var. PDF veya görsel içe aktarma, çok sayfalı tahta ve PDF olarak dışa aktarma destekler. Matematik dersleri için kullanılan bir sunum/ders tahtası." />
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0f172a" />
-  <link rel="icon" href="icon-192.png" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --panel-2: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --danger: #ef4444;
-      --ok: #22c55e;
-      --border: rgba(255, 255, 255, 0.12);
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: var(--bg);
-      color: var(--text);
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      user-select: none;
-    }
-    #app {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      height: 100%;
-    }
-    #main-toolbar {
-      position: relative;
-      z-index: 50;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 8px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-    }
-    .tool-group {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: 2px 4px;
-      border-radius: 8px;
-      background: rgba(15, 23, 42, 0.55);
-    }
-    button, select, input[type="text"], input[type="number"] {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 5px 8px;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    button.active {
-      background: var(--accent);
-      color: #0f172a;
-      font-weight: 700;
-    }
-    button.danger { background: rgba(239, 68, 68, 0.2); border-color: var(--danger); }
-    input[type="color"] {
-      width: 28px;
-      height: 26px;
-      border: none;
-      background: transparent;
-      cursor: pointer;
-    }
-    input[type="range"] { width: 70px; vertical-align: middle; }
-    #workspace {
-      position: relative;
-      flex: 1;
-      display: flex;
-      overflow: hidden;
-    }
-    #sidebar {
-      width: 132px;
-      background: var(--panel);
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      z-index: 30;
-    }
-    #page-list {
-      flex: 1;
-      overflow-y: auto;
-      padding: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .page-thumb {
-      border: 2px solid transparent;
-      border-radius: 6px;
-      padding: 6px;
-      background: #0f172a;
-      font-size: 11px;
-      text-align: center;
-      cursor: pointer;
-    }
-    .page-thumb.active { border-color: var(--accent); }
-    #sidebar-footer {
-      padding: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      border-top: 1px solid var(--border);
-    }
-    #stage {
-      position: relative;
-      flex: 1;
-      overflow: hidden;
-      background: #1e293b;
-      touch-action: none;
-    }
-    canvas#board {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-    #toast {
-      position: fixed;
-      bottom: 16px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 120;
-      background: rgba(15, 23, 42, 0.96);
-      border: 1px solid var(--accent);
-      color: var(--text);
-      padding: 10px 14px;
-      border-radius: 10px;
-      font-size: 13px;
-      display: none;
-      align-items: center;
-      gap: 10px;
-      max-width: 92vw;
-    }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      background: rgba(2, 6, 23, 0.75);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      width: 100%;
-      max-width: 460px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .modal h3 { margin: 0; font-size: 16px; }
-    .modal label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
-    .radio-card {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: rgba(15, 23, 42, 0.55);
-      cursor: pointer;
-    }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
-    #pdf-preview-modal .modal { max-width: 900px; height: 85vh; }
-    #pdf-preview-frame { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>MG Matematik Akıllı Tahta</title>
+<meta name="claude:search" content="Dokunmatik kalemle yazı yazılan dijital akıllı tahta / whiteboard uygulaması. Üst menü (Dosya, Düzen, Araçlar, Sınıf Araçları); kalem, fosforlu kalem, silgi, lazer işaretçi, doğru/açı/dikdörtgen/çember, koordinat düzlemi ve sayı doğrusu araçları; sayfa tarayıcısı ile çok sayfalı tahta; PDF/görsel içe ve dışa aktarma; sınıf araçları: süreölçer, saat, zar, öğrenci seçici, perde, spot ışığı, cetvel/gönye/iletki/pergel ölçüm araçları. Matematik dersleri için kullanılan bir sunum/ders tahtası." />
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#0f172a" />
+<link rel="icon" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --bg-app:#0f172a; --bar-bg:#1e2538; --bar-bg2:#171d2e; --accent:#6d6bf8; --accent2:#8482ff;
+    --text:#e8ebf7; --text-dim:#9aa3c0; --line:#2b3350; --panel:#232a42; --danger:#ef4458;
+  }
+  [data-theme="light"]{
+    --bg-app:#eef0f8; --bar-bg:#ffffff; --bar-bg2:#f4f5fb; --accent:#6d6bf8; --accent2:#8482ff;
+    --text:#1b2140; --text-dim:#6b7291; --line:#dde1f0; --panel:#ffffff; --danger:#ef4458;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;background:var(--bg-app);color:var(--text);user-select:none;}
+  button{font-family:inherit;}
+  .icon-btn{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;border:none;background:transparent;color:var(--text);cursor:pointer;font-size:16px;}
+  .icon-btn:hover{background:var(--line);}
+  .icon-btn.active{background:var(--accent);color:#fff;}
+  .icon-btn:disabled{opacity:.35;cursor:default;}
+  .icon-btn:disabled:hover{background:transparent;}
+  .icon-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+
+  /* ===== App shell ===== */
+  #app{display:flex;flex-direction:column;height:100%;}
+
+  /* ===== Menu bar ===== */
+  #menubar{display:flex;align-items:center;gap:2px;background:var(--bar-bg);border-bottom:1px solid var(--line);padding:4px 10px;height:40px;flex:0 0 auto;position:relative;z-index:500;overflow-x:auto;overflow-y:hidden;}
+  #menubar .brand,#menubar .menu-item,#menubar .tab-chip,#menubar .status-chip,#menubar .page-chip,#menubar .zoom-chip,#menubar>.icon-btn{flex-shrink:0;}
+  #menubar .menu-btn{white-space:nowrap;}
+  .brand{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;margin-right:10px;color:var(--text);white-space:nowrap;}
+  .brand .logo{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,var(--accent),#38bdf8);}
+  .menu-item{position:relative;}
+  .menu-btn{background:none;border:none;color:var(--text);font-size:13.5px;padding:6px 10px;border-radius:6px;cursor:pointer;}
+  .menu-btn:hover,.menu-btn.open{background:var(--line);}
+  .dropdown{position:absolute;top:36px;left:0;min-width:230px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.35);padding:6px;display:none;z-index:200;}
+  .dropdown.show{display:block;}
+  .dd-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:13.5px;color:var(--text);white-space:nowrap;position:relative;}
+  .dd-item:hover{background:var(--line);}
+  .dd-item .dd-ic{width:16px;display:flex;justify-content:center;opacity:.85;}
+  .dd-item .kbd{margin-left:auto;font-size:11px;color:var(--text-dim);padding-left:16px;}
+  .dd-sep{height:1px;background:var(--line);margin:5px 2px;}
+  .dd-item.has-sub:after{content:"›";margin-left:auto;color:var(--text-dim);}
+  .dd-item.has-sub .kbd{display:none;}
+  .dd-sub{position:absolute;left:100%;top:-6px;min-width:190px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.35);padding:6px;display:none;}
+  .dd-item.has-sub:hover > .dd-sub{display:block;}
+  .dd-check{width:16px;display:flex;justify-content:center;}
+  .spacer{flex:1;}
+  .tab-chip{display:flex;align-items:center;gap:6px;background:var(--line);border-radius:8px;padding:5px 10px;font-size:13px;color:var(--text);margin-left:6px;}
+  .tab-chip input{background:transparent;border:none;color:var(--text);font-size:13px;width:90px;outline:none;}
+  .status-chip{font-size:12px;color:var(--text-dim);display:flex;align-items:center;gap:4px;padding:4px 8px;white-space:nowrap;}
+  .page-chip{font-size:12px;background:var(--line);border-radius:8px;padding:5px 10px;color:var(--text);white-space:nowrap;}
+  .zoom-chip{display:flex;align-items:center;gap:4px;font-size:12px;background:var(--line);border-radius:8px;padding:5px 8px;cursor:pointer;color:var(--text);}
+
+  /* ===== Toolbar ===== */
+  #toolbar{display:flex;align-items:center;gap:4px;background:var(--bar-bg2);border-bottom:1px solid var(--line);padding:6px 10px;flex:0 0 auto;overflow-x:auto;}
+  .tb-group{display:flex;align-items:center;gap:3px;padding:0 6px;border-right:1px solid var(--line);}
+  .tb-group:last-child{border-right:none;}
+  .swatch{width:19px;height:19px;border-radius:50%;border:2px solid transparent;cursor:pointer;flex:0 0 auto;}
+  .swatch.selected{border-color:var(--accent);}
+  .swatch-row{display:flex;flex-direction:column;gap:3px;}
+  .swatch-line{display:flex;gap:3px;}
+  .size-dot-btn{display:flex;align-items:center;justify-content:center;width:26px;height:34px;border-radius:7px;border:none;background:transparent;cursor:pointer;}
+  .size-dot-btn:hover,.size-dot-btn.active{background:var(--line);}
+  .size-dot{border-radius:50%;background:var(--text);}
+  .size-num-btn{flex:1 0 20%;background:var(--line);border:none;color:var(--text);border-radius:7px;padding:7px 0;font-size:12.5px;cursor:pointer;}
+  .size-num-btn:hover,.size-num-btn.active{background:var(--accent);color:#06202a;font-weight:700;}
+
+  /* ===== Body layout ===== */
+  #body{flex:1;display:flex;min-height:0;}
+  #sidebar{width:150px;background:var(--bar-bg);border-right:1px solid var(--line);display:flex;flex-direction:column;flex:0 0 auto;transition:width .15s;}
+  #sidebar.collapsed{width:34px;}
+  #sidebar.collapsed .sb-inner{display:none;}
+  .sb-head{display:flex;align-items:center;justify-content:space-between;padding:10px;font-size:12px;color:var(--text-dim);border-bottom:1px solid var(--line);}
+  .sb-head b{color:var(--text);font-size:13px;display:block;}
+  .sb-inner{flex:1;overflow-y:auto;padding:10px 10px 0;display:flex;flex-direction:column;gap:10px;}
+  .page-thumb-wrap{position:relative;}
+  .page-thumb{border:2px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;background:#fff;aspect-ratio:16/10;}
+  .page-thumb.active{border-color:var(--accent);}
+  .page-thumb canvas{width:100%;height:100%;display:block;}
+  .page-num{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font-size:11px;border-radius:999px;width:18px;height:18px;display:flex;align-items:center;justify-content:center;}
+  .sb-foot{padding:10px;border-top:1px solid var(--line);display:flex;gap:6px;}
+  .btn{background:var(--line);border:none;color:var(--text);border-radius:8px;padding:8px 10px;font-size:12.5px;cursor:pointer;display:flex;align-items:center;gap:6px;justify-content:center;}
+  .btn:hover{filter:brightness(1.15);}
+  .btn.primary{background:var(--accent);color:#fff;}
+  .btn.danger{background:var(--panel);color:var(--danger);}
+
+  #stage-wrap{flex:1;position:relative;overflow:hidden;background:var(--bg-app);}
+  #stage{position:absolute;top:0;left:0;transform-origin:0 0;}
+  #board{display:block;touch-action:none;}
+
+  /* floating mini toggle for collapsed sidebar */
+  .sb-toggle{position:absolute;top:8px;left:8px;z-index:5;}
+
+  /* ===== Floating tool windows ===== */
+  .floatwin{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.4);min-width:230px;z-index:300;color:var(--text);}
+  .fw-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:move;font-size:13.5px;font-weight:600;}
+  .fw-head .spacer{flex:1;}
+  .fw-close{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:16px;line-height:1;}
+  .fw-close:hover{color:var(--text);}
+  .fw-body{padding:14px;}
+  .seg{display:flex;background:var(--line);border-radius:9px;padding:3px;gap:3px;margin-bottom:12px;}
+  .seg button{flex:1;border:none;background:transparent;color:var(--text-dim);padding:7px;border-radius:7px;font-size:12.5px;cursor:pointer;}
+  .seg button.active{background:var(--panel);color:var(--text);}
+  .big-clock{font-size:40px;font-weight:700;text-align:center;letter-spacing:1px;margin:8px 0;}
+  .preset-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+  .preset-btn{flex:1;min-width:52px;background:var(--line);border:none;color:var(--text);padding:8px 4px;border-radius:7px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;}
+  .preset-btn.active{background:var(--accent);color:#fff;}
+  .progress-track{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:12px;}
+  .progress-fill{height:100%;background:var(--accent);width:0%;}
+  textarea.names{width:100%;min-height:120px;background:var(--line);border:none;border-radius:8px;color:var(--text);padding:10px;font-size:13px;resize:vertical;outline:none;}
+  .dice-wrap{display:flex;gap:10px;justify-content:center;margin:10px 0;}
+  .die{width:52px;height:52px;background:#fff;border-radius:10px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:7px;box-shadow:0 2px 6px rgba(0,0,0,.3);}
+  .die i{border-radius:50%;background:#1b2140;width:7px;height:7px;align-self:center;justify-self:center;opacity:0;}
+  .picker-result{text-align:center;font-size:18px;font-weight:700;padding:16px;background:var(--line);border-radius:10px;margin-top:10px;min-height:28px;}
+
+  /* curtain & spotlight overlays sit above stage */
+  #curtain-overlay,#spot-overlay{position:absolute;inset:0;z-index:150;pointer-events:none;display:none;}
+  #curtain-overlay.show{display:block;pointer-events:auto;}
+  #curtain-overlay .curtain-panel{position:absolute;top:0;left:0;right:0;background:#111726;border-bottom:3px solid var(--accent);}
+  #curtain-overlay .curtain-handle{position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);width:70px;height:16px;background:var(--accent);border-radius:0 0 8px 8px;cursor:ns-resize;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;}
+  #spot-overlay.show{display:block;pointer-events:auto;background:rgba(0,0,0,.82);}
+  #spot-overlay .hole{position:absolute;border-radius:50%;box-shadow:0 0 0 9999px rgba(0,0,0,.82);background:transparent;}
+
+  /* measurement tools (ruler/protractor/set-square/compass) */
+  .measure-tool{position:absolute;z-index:160;cursor:grab;filter:drop-shadow(0 6px 16px rgba(0,0,0,.35));}
+  .measure-tool.dragging{cursor:grabbing;}
+  .mt-rotate{position:absolute;bottom:-10px;right:-10px;width:22px;height:22px;background:var(--accent);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;cursor:alias;font-size:12px;}
+  .mt-remove{position:absolute;width:20px;height:20px;background:var(--danger);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;font-size:11px;top:-10px;right:-10px;}
+
+  .hidden{display:none !important;}
+  #fileinput,#jsonfileinput,#mediafileinput{display:none;}
+
+  #zoomline{position:absolute;bottom:10px;right:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;gap:2px;padding:4px;z-index:60;box-shadow:0 6px 18px rgba(0,0,0,.3);}
+  #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:#111726;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:all .25s;z-index:999;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;align-items:center;gap:10px;}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  #toast a{color:#8ec8ff;text-decoration:underline;cursor:pointer;}
+
+  .modal-backdrop{position:fixed;inset:0;background:rgba(5,8,20,.55);display:none;align-items:center;justify-content:center;z-index:800;}
+  .modal-backdrop.show{display:flex;}
+  .modal{background:var(--panel);border-radius:16px;width:460px;max-width:92vw;max-height:88vh;overflow:auto;box-shadow:0 30px 70px rgba(0,0,0,.5);}
+  .modal-head{padding:16px 18px;border-bottom:1px solid var(--line);font-size:16px;font-weight:700;display:flex;align-items:center;}
+  .modal-body{padding:16px 18px;font-size:13.5px;}
+  .modal-foot{padding:14px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;}
+  .field{margin-bottom:12px;}
+  .field label{display:block;font-size:12.5px;color:var(--text-dim);margin-bottom:5px;}
+  .field input[type=text]{width:100%;background:var(--line);border:none;border-radius:8px;padding:9px 10px;color:var(--text);outline:none;font-size:13.5px;}
+  .radio-row{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:13.5px;cursor:pointer;}
+  .bgopt{width:54px;height:36px;border-radius:7px;border:2px solid var(--line);cursor:pointer;flex:0 0 auto;}
+  .bgopt.selected{border-color:var(--accent);}
+  .bg-row{display:flex;gap:8px;margin-top:6px;}
+</style>
 </head>
 <body>
 <div id="app">
-  <div id="main-toolbar">
-    <div class="tool-group">
-      <button data-tool="select">Seç</button>
-      <button data-tool="pen" class="active">Kalem</button>
-      <button data-tool="highlighter">Fosforlu</button>
-      <button data-tool="eraser">Silgi</button>
-      <button data-tool="laser">Lazer</button>
-    </div>
 
-    <div class="tool-group">
-      <button data-tool="line">Doğru</button>
-      <button data-tool="angle">Açı</button>
-      <button data-tool="rect">Dikdörtgen</button>
-      <button data-tool="circle">Çember</button>
-      <button data-tool="coord">Koordinat</button>
-      <button data-tool="numberline">Sayı Doğrusu</button>
-    </div>
+  <!-- ===================== MENU BAR ===================== -->
+  <div id="menubar">
+    <div class="brand"><span class="logo"></span>MG Matematik Tahta</div>
 
-    <div class="tool-group">
-      <input id="color-picker" type="color" value="#38bdf8" title="Renk" />
-      <input id="size-slider" type="range" min="1" max="32" value="4" title="Kalınlık" />
-      <span id="size-label" style="font-size:11px;min-width:28px;">4px</span>
-    </div>
-
-    <div class="tool-group">
-      <select id="bg-select" title="Kağıt / Arka Plan">
-        <option value="white">Beyaz Kağıt</option>
-        <option value="grid">Kareli</option>
-        <option value="dot">Noktalı</option>
-        <option value="dark">Koyu Tahta</option>
-      </select>
-      <button id="btn-import-pdf">PDF/Görsel</button>
-      <input id="file-input" type="file" accept="application/pdf,image/*" hidden />
-    </div>
-
-    <div class="tool-group">
-      <button id="btn-undo">Geri</button>
-      <button id="btn-clear" class="danger">Temizle</button>
-      <button id="btn-reset-view">100%</button>
-      <button id="btn-pdf-modal">PDF İndir</button>
-    </div>
-  </div>
-
-  <div id="workspace">
-    <aside id="sidebar">
-      <div id="page-list"></div>
-      <div id="sidebar-footer">
-        <button id="btn-add-page">+ Sayfa</button>
-        <button id="btn-sidebar-pdf">PDF İndir</button>
-      </div>
-    </aside>
-
-    <main id="stage">
-      <canvas id="board"></canvas>
-    </main>
-  </div>
-</div>
-
-<div id="pdf-modal" class="modal-backdrop">
-  <div class="modal">
-    <h3>PDF Olarak İndir</h3>
-    <div id="pdf-total-info" style="font-size:12px;color:var(--muted);"></div>
-    <label>
-      Dosya Adı
-      <input id="pdf-filename" type="text" value="mg-matematik-tahta-ders.pdf" />
-    </label>
-    <label>
-      Sayfa Aralığı (örn. 1-3, 5 veya boş = tümü)
-      <input id="pdf-range" type="text" placeholder="Tüm sayfalar" />
-    </label>
-    <div style="display:flex;flex-direction:column;gap:6px;">
-      <div style="font-size:12px;color:var(--muted);">Kayıt Yöntemi</div>
-      <label class="radio-card">
-        <input type="radio" name="pdf-mode" value="preview" checked />
-        <div><strong>Ekranda Önizle / Kaydet</strong><br><span style="font-size:11px;color:var(--muted);">Önizleme penceresinde açar; sağ üstten indirin veya paylaşın.</span></div>
-      </label>
-      <label class="radio-card">
-        <input type="radio" name="pdf-mode" value="share" />
-        <div><strong>Paylaş / Kaydetme Yeri Seç</strong><br><span style="font-size:11px;color:var(--muted);">Tablet/telefon paylaşım menüsünü açar.</span></div>
-      </label>
-      <label class="radio-card">
-        <input type="radio" name="pdf-mode" value="picker" />
-        <div><strong>Klasör Seçerek Kaydet</strong><br><span style="font-size:11px;color:var(--muted);">Destekleyen tarayıcılarda kayıt yeri sorar.</span></div>
-      </label>
-      <label class="radio-card">
-        <input type="radio" name="pdf-mode" value="download" />
-        <div><strong>Doğrudan İndir</strong><br><span style="font-size:11px;color:var(--muted);">İndirilenler klasörüne kaydeder.</span></div>
-      </label>
-    </div>
-    <div class="modal-actions">
-      <button id="btn-pdf-cancel">İptal</button>
-      <button id="btn-pdf-confirm" class="active">PDF'i Oluştur ve Kaydet</button>
-    </div>
-  </div>
-</div>
-
-<div id="pdf-preview-modal" class="modal-backdrop">
-  <div class="modal">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <h3>PDF Önizleme</h3>
-      <div style="display:flex;gap:8px;">
-        <a id="pdf-open-tab" target="_blank" rel="noopener" style="color:var(--accent);font-size:12px;">Yeni Sekmede Aç</a>
-        <button id="btn-close-preview">Kapat</button>
+    <div class="menu-item" data-menu="dosya">
+      <button class="menu-btn">Dosya</button>
+      <div class="dropdown">
+        <div class="dd-item" data-act="file-new"><span class="dd-ic">＋</span>Yeni Sunum<span class="kbd">Ctrl+N</span></div>
+        <div class="dd-item" data-act="file-open"><span class="dd-ic">📂</span>Aç...<span class="kbd">Ctrl+O</span></div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="file-save"><span class="dd-ic">💾</span>Kaydet<span class="kbd">Ctrl+S</span></div>
+        <div class="dd-item" data-act="file-saveas"><span class="dd-ic">⬇️</span>Farklı Kaydet...</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="file-media"><span class="dd-ic">🖼️</span>Resim / Video / Ses Ekle...<span class="kbd">Ctrl+M</span></div>
+        <div class="dd-item" data-act="file-pdf-import"><span class="dd-ic">📑</span>PDF / Resim Sayfası Ekle...</div>
+        <div class="dd-item" data-act="file-bg"><span class="dd-ic">🎨</span>Sayfa Arka Planı...</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="file-pdf"><span class="dd-ic">📄</span>PDF Olarak İndir...</div>
       </div>
     </div>
-    <iframe id="pdf-preview-frame"></iframe>
+
+    <div class="menu-item" data-menu="duzen">
+      <button class="menu-btn">Düzen</button>
+      <div class="dropdown">
+        <div class="dd-item" data-act="edit-undo"><span class="dd-ic">↶</span>Geri al<span class="kbd">Ctrl+Z</span></div>
+        <div class="dd-item" data-act="edit-redo"><span class="dd-ic">↷</span>İşlemi tekrarla<span class="kbd">Ctrl+Y</span></div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="edit-cut"><span class="dd-ic">✂️</span>Kes<span class="kbd">Ctrl+X</span></div>
+        <div class="dd-item" data-act="edit-copy"><span class="dd-ic">⧉</span>Kopyala<span class="kbd">Ctrl+C</span></div>
+        <div class="dd-item" data-act="edit-paste"><span class="dd-ic">📋</span>Yapıştır<span class="kbd">Ctrl+V</span></div>
+        <div class="dd-item" data-act="edit-dup"><span class="dd-ic">⎘</span>Çoğalt<span class="kbd">Ctrl+D</span></div>
+        <div class="dd-sep"></div>
+        <div class="dd-item has-sub">↔ Hizala
+          <div class="dd-sub">
+            <div class="dd-item" data-act="align-left">Sola Hizala</div>
+            <div class="dd-item" data-act="align-hcenter">Yatay Ortala</div>
+            <div class="dd-item" data-act="align-right">Sağa Hizala</div>
+            <div class="dd-sep"></div>
+            <div class="dd-item" data-act="align-top">Üste Hizala</div>
+            <div class="dd-item" data-act="align-vcenter">Dikey Ortala</div>
+            <div class="dd-item" data-act="align-bottom">Alta Hizala</div>
+          </div>
+        </div>
+        <div class="dd-item has-sub">🗂 Yeniden sırala
+          <div class="dd-sub">
+            <div class="dd-item" data-act="z-front">En Öne Getir</div>
+            <div class="dd-item" data-act="z-forward">Bir Öne Getir</div>
+            <div class="dd-item" data-act="z-backward">Bir Arkaya Gönder</div>
+            <div class="dd-item" data-act="z-back">En Arkaya Gönder</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="menu-item" data-menu="araclar">
+      <button class="menu-btn">Araçlar</button>
+      <div class="dropdown">
+        <div class="dd-item" data-act="tool-pen-settings"><span class="dd-ic">✒️</span>Kalem ve Dokunma...</div>
+        <div class="dd-item" data-act="tool-theme"><span class="dd-ic">⚙️</span>Tema: <span id="theme-label">Açık</span></div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="toggle-shape-recog"><span class="dd-check" id="chk-shape">☐</span>Şekil Tanıma</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="tool-camera"><span class="dd-ic">📷</span>Fotoğraf Makinesi</div>
+      </div>
+    </div>
+
+    <div class="menu-item" data-menu="sinif">
+      <button class="menu-btn">Sınıf Araçları</button>
+      <div class="dropdown">
+        <div class="dd-item" data-act="present-mode"><span class="dd-ic">▶️</span>Sunum Modu<span class="kbd">F5</span></div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="open-curtain"><span class="dd-ic">🎬</span>Perde</div>
+        <div class="dd-item" data-act="open-spotlight"><span class="dd-ic">🔦</span>Spot Işığı</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="open-timer"><span class="dd-ic">⏱️</span>Süreölçer</div>
+        <div class="dd-item" data-act="open-clock"><span class="dd-ic">🕒</span>Saat</div>
+        <div class="dd-item" data-act="open-dice"><span class="dd-ic">🎲</span>Zar</div>
+        <div class="dd-item" data-act="open-picker"><span class="dd-ic">🎯</span>Öğrenci Seçici</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item has-sub">📐 Ölçüm Araçları
+          <div class="dd-sub">
+            <div class="dd-item" data-act="measure-ruler">📏 Cetvel</div>
+            <div class="dd-item" data-act="measure-setsquare">△ Gönye</div>
+            <div class="dd-item" data-act="measure-protractor">📐 İletki</div>
+            <div class="dd-item" data-act="measure-compass">◎ Pergel</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="menu-item" data-menu="sekiller">
+      <button class="menu-btn">Şekiller</button>
+      <div class="dropdown">
+        <div class="dd-item" data-act="draw-line-segment">／ Doğru Parçası</div>
+        <div class="dd-item" data-act="draw-line-ray">↗ Işın</div>
+        <div class="dd-item" data-act="draw-line-inf">⟷ Doğru</div>
+        <div class="dd-item" data-act="draw-line-segment-dash">┄ Kesikli Doğru Parçası</div>
+        <div class="dd-item" data-act="draw-line-ray-dash">┆ Kesikli Işın</div>
+        <div class="dd-item" data-act="draw-line-inf-dash">┈ Kesikli Doğru</div>
+        <div class="dd-item" data-act="draw-rect">▭ Dikdörtgen</div>
+        <div class="dd-item" data-act="draw-circle">◯ Çember</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="shape2d-square">⬜ Kare</div>
+        <div class="dd-item" data-act="shape2d-triangle">△ Üçgen</div>
+        <div class="dd-item" data-act="shape2d-righttriangle">◺ Dik Üçgen</div>
+        <div class="dd-item" data-act="shape2d-equitriangle">△ Eşkenar Üçgen</div>
+        <div class="dd-item" data-act="shape2d-parallelogram">▱ Paralelkenar</div>
+        <div class="dd-item" data-act="shape2d-rhombus">◇ Eşkenar Dörtgen</div>
+        <div class="dd-item" data-act="shape2d-kite">◈ Deltoid</div>
+        <div class="dd-item" data-act="shape2d-trapezoid">⏢ Yamuk</div>
+        <div class="dd-item" data-act="shape2d-pentagon">⬠ Düzgün Beşgen</div>
+        <div class="dd-item" data-act="shape2d-hexagon">⬡ Düzgün Altıgen</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="draw-angle">∠ Açı</div>
+        <div class="dd-item" data-act="shape2d-numberline">— Sayı Doğrusu</div>
+        <div class="dd-item" data-act="shape2d-coord">✛ Koordinat Sistemi</div>
+      </div>
+    </div>
+
+    <div class="menu-item" data-menu="sekiller3b">
+      <button class="menu-btn">3B Şekiller</button>
+      <div class="dropdown">
+        <div class="dd-item" data-act="shape3d-cube">🧊 Küp</div>
+        <div class="dd-item" data-act="shape3d-cuboid">📦 Dikdörtgenler Prizması</div>
+        <div class="dd-item" data-act="shape3d-sqprism">🧱 Kare Prizma</div>
+        <div class="dd-item" data-act="shape3d-triprism">🔺 Üçgen Prizma</div>
+        <div class="dd-item" data-act="shape3d-sqpyramid">⛰️ Kare Piramit</div>
+        <div class="dd-item" data-act="shape3d-rectpyramid">📐 Dikdörtgen Piramit</div>
+        <div class="dd-item" data-act="shape3d-tripyramid">🔻 Üçgen Piramit</div>
+        <div class="dd-item" data-act="shape3d-tetrahedron">🔻 Düzgün Dörtyüzlü</div>
+        <div class="dd-item" data-act="shape3d-cylinder">🥫 Silindir</div>
+        <div class="dd-item" data-act="shape3d-cone">🍦 Koni</div>
+        <div class="dd-item" data-act="shape3d-sphere">⚪ Küre</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="shape3d-conefrustum">🔶 Kesik Koni</div>
+        <div class="dd-item" data-act="shape3d-pyramidfrustum">🔷 Kesik Piramit</div>
+        <div class="dd-item" data-act="shape3d-spherefrustum">🌗 Kesik Küre</div>
+      </div>
+    </div>
+
+    <div class="tab-chip"><span>📄</span><input id="doc-title" value="Başlıksız" /><button class="icon-btn" style="width:18px;height:18px;" title="Kapat">✕</button></div>
+    <button class="icon-btn" title="Yeni sekme">＋</button>
+    <div class="spacer"></div>
+    <div class="status-chip" id="save-status">☁️ Kaydedildi ✓</div>
+    <div class="page-chip" id="page-indicator">Sayfa 1 / 1</div>
+    <div class="zoom-chip" id="zoom-indicator">🔍 %100 ⌄</div>
+    <button class="icon-btn" title="Sunum Modu" data-act="present-mode">▶</button>
+    <button class="icon-btn" title="Paylaş">⇪</button>
+  </div>
+
+  <!-- ===================== TOOLBAR ===================== -->
+  <div id="toolbar">
+    <div class="tb-group">
+      <div class="swatch selected" data-color="#15181f" style="background:#15181f"></div>
+      <div class="swatch-row">
+        <div class="swatch-line">
+          <div class="swatch" data-color="#000000" style="background:#000000"></div>
+          <div class="swatch" data-color="#ffffff" style="background:#ffffff;border:1px solid #666"></div>
+          <div class="swatch" data-color="#b91c1c" style="background:#b91c1c"></div>
+          <div class="swatch" data-color="#22c55e" style="background:#22c55e"></div>
+          <div class="swatch" data-color="#1d4ed8" style="background:#1d4ed8"></div>
+          <div class="swatch" data-color="#facc15" style="background:#facc15"></div>
+          <div class="swatch" data-color="#ec4899" style="background:#ec4899"></div>
+          <div class="swatch" data-color="#22d3ee" style="background:#22d3ee"></div>
+        </div>
+        <div class="swatch-line">
+          <div class="swatch" data-color="#7c2d12" style="background:#7c2d12"></div>
+          <div class="swatch" data-color="#166534" style="background:#166534"></div>
+          <div class="swatch" data-color="#1e3a8a" style="background:#1e3a8a"></div>
+          <div class="swatch" data-color="#6d28d9" style="background:#6d28d9"></div>
+          <div class="swatch" data-color="#0f766e" style="background:#0f766e"></div>
+          <div class="swatch" data-color="#ea580c" style="background:#ea580c"></div>
+          <div class="swatch" data-color="#6b7280" style="background:#6b7280"></div>
+        </div>
+      </div>
+    </div>
+    <div class="tb-group" style="position:relative;">
+      <button class="icon-btn" id="size-btn" title="Kalınlık" style="width:auto;padding:0 8px;gap:6px;">
+        <span class="size-dot" id="size-btn-dot" style="width:8px;height:8px;"></span>
+        <span id="size-btn-label" style="font-size:12px;">7</span>
+      </button>
+      <div id="size-popover" class="dropdown" style="display:none;position:fixed;min-width:260px;padding:14px;">
+        <div style="font-size:12.5px;color:var(--text-dim);margin-bottom:8px;">Kalınlık: <b id="size-pop-val" style="color:var(--text);">7</b> px</div>
+        <input type="range" id="size-slider" min="1" max="40" value="7" style="width:100%;margin-bottom:12px;" />
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button class="size-num-btn" data-size="2">2</button>
+          <button class="size-num-btn" data-size="4">4</button>
+          <button class="size-num-btn" data-size="6">6</button>
+          <button class="size-num-btn" data-size="9">9</button>
+          <button class="size-num-btn" data-size="12">12</button>
+          <button class="size-num-btn" data-size="16">16</button>
+          <button class="size-num-btn" data-size="20">20</button>
+          <button class="size-num-btn" data-size="28">28</button>
+        </div>
+      </div>
+    </div>
+    <div class="tb-group">
+      <button class="icon-btn" data-tool="select" title="Seç ve Taşı"><svg viewBox="0 0 24 24"><path d="M4 3l7 17 2-7 7-2z"/></svg></button>
+      <button class="icon-btn" data-tool="hand" title="El (Tahtayı Kaydır)"><svg viewBox="0 0 24 24"><path d="M8 13V6a1.4 1.4 0 0 1 2.8 0v5.5M10.8 11V4.5a1.4 1.4 0 0 1 2.8 0V11M13.6 11.2V5.5a1.4 1.4 0 0 1 2.8 0v7M16.4 12.5V8.8a1.4 1.4 0 0 1 2.8 0V15a6 6 0 0 1-6 6h-1.2a6.5 6.5 0 0 1-5.2-2.6L4 14.8a1.5 1.5 0 0 1 2.3-1.9L8 14.6"/></svg></button>
+      <button class="icon-btn" data-tool="lasso" title="Kement Seçim"><svg viewBox="0 0 24 24"><circle cx="12" cy="11" r="7"/><path d="M9 18l-1.5 3"/></svg></button>
+      <button class="icon-btn" data-tool="eraser" title="Silgi"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="12" height="7" rx="1.5" transform="rotate(-20 11 14)"/></svg></button>
+    </div>
+    <div class="tb-group" style="position:relative;">
+      <button class="icon-btn" id="laserstyle-btn" title="Lazer İşaretçi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="#ef4458" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l1.8 1.8M17.2 17.2L19 19M5 19l1.8-1.8M17.2 6.8L19 5" stroke-width="1.6"/></svg></button>
+      <div id="laserstyle-popover" class="dropdown" style="display:none;position:fixed;min-width:230px;padding:6px;">
+        <div class="dd-item" data-laserstyle="filled">● Yazan Lazer (Dolu) — 1sn sonra kaybolur</div>
+        <div class="dd-item" data-laserstyle="hollow">○ Yazan Lazer (Çerçeveli) — 1sn sonra kaybolur</div>
+        <div class="dd-item" data-laserstyle="follow">◎ Takip Eden Nokta — iz bırakmaz</div>
+      </div>
+    </div>
+    <div class="tb-group" style="position:relative;">
+      <button class="icon-btn active" id="pentype-btn" title="Kalem"><svg viewBox="0 0 24 24"><path d="M3 21l3-1 11-11-2-2L4 18z"/><path d="M14.5 6.5l3 3"/></svg></button>
+      <div id="pentype-popover" class="dropdown" style="display:none;position:fixed;min-width:190px;padding:6px;">
+        <div class="dd-item" data-pentype="ballpoint">🖊️ Tükenmez Kalem</div>
+        <div class="dd-item" data-pentype="pencil">✏️ Kurşun Kalem</div>
+        <div class="dd-item" data-pentype="fountain">🖋️ Dolma Kalem</div>
+        <div class="dd-item" data-pentype="calligraphy">✒️ Kaligrafi Kalemi</div>
+        <div class="dd-item" data-pentype="brush">🖌️ Kaligrafi Fırçası</div>
+        <div class="dd-item" data-pentype="highlighter">🖍️ Fosforlu Kalem</div>
+      </div>
+    </div>
+    <div class="tb-group">
+      <button class="icon-btn" data-tool="text" title="Metin"><svg viewBox="0 0 24 24"><path d="M5 5h14M12 5v14"/></svg></button>
+      <button class="icon-btn" id="btn-image" title="Resim/Video/Ses Ekle"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-10 10"/></svg></button>
+      <button class="icon-btn" id="btn-fullscreen" title="Tam Ekran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </div>
+    <div class="tb-group">
+      <button class="icon-btn" id="btn-undo" title="Geri Al"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-1"/></svg></button>
+      <button class="icon-btn" id="btn-redo" title="İleri Al"><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12H9a5 5 0 0 0 0 10h1"/></svg></button>
+      <button class="icon-btn" id="btn-delete" title="Seçileni/Sayfayı Temizle"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+    </div>
+    <div class="tb-group">
+      <button class="icon-btn" id="btn-copy" title="Kopyala"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+      <button class="icon-btn" id="btn-paste" title="Yapıştır"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4h6v3H9z"/></svg></button>
+      <button class="icon-btn" id="btn-dup" title="Çoğalt"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="12" height="12" rx="2"/><rect x="9" y="9" width="12" height="12" rx="2"/></svg></button>
+    </div>
+    <div class="tb-group">
+      <button class="icon-btn" id="btn-forward" title="Bir Öne Getir"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      <button class="icon-btn" id="btn-backward" title="Bir Arkaya Gönder"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
+    </div>
+    <div class="tb-group">
+      <button class="btn primary" id="btn-pdf" title="PDF İndir">📄 PDF İndir</button>
+    </div>
+  </div>
+
+  <!-- ===================== BODY ===================== -->
+  <div id="body">
+    <div id="sidebar">
+      <div class="sb-head"><div><b>Sayfa Tarayıcısı</b><span id="page-count">1 sayfa</span></div>
+        <button class="icon-btn" id="btn-collapse-sidebar" style="width:22px;height:22px;">‹</button>
+      </div>
+      <div class="sb-inner" id="page-list"></div>
+      <div class="sb-foot">
+        <button class="btn" id="btn-addpage" style="flex:1">＋ Yeni Sayfa</button>
+        <button class="btn danger" id="btn-delpage">🗑</button>
+      </div>
+    </div>
+    <button class="icon-btn sb-toggle hidden" id="btn-expand-sidebar">›</button>
+
+    <div id="stage-wrap">
+      <div id="stage">
+        <canvas id="board"></canvas>
+      </div>
+      <div id="curtain-overlay"><div class="curtain-panel" style="height:40%;"><div class="curtain-handle">⣿</div></div></div>
+      <div id="spot-overlay"><div class="hole" style="width:260px;height:260px;left:50%;top:50%;margin-left:-130px;margin-top:-130px;"></div></div>
+      <div id="zoomline">
+        <button class="icon-btn" id="zoom-out" style="width:26px;height:26px;">−</button>
+        <span id="zoom-label" style="font-size:12px;width:44px;text-align:center;">100%</span>
+        <button class="icon-btn" id="zoom-in" style="width:26px;height:26px;">＋</button>
+        <button class="icon-btn" id="zoom-fit" style="width:26px;height:26px;" title="Sayfaya Sığdır"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+      </div>
+    </div>
   </div>
 </div>
 
-<div id="toast">
-  <span id="toast-text"></span>
-  <a id="toast-link" target="_blank" rel="noopener" style="display:none;color:var(--accent);font-weight:700;">Aç</a>
+<!-- Floating class tools (templates filled by JS) -->
+<div id="floatwins"></div>
+
+<div id="toast"></div>
+<input type="file" id="fileinput" accept="application/pdf,image/*" multiple />
+<input type="file" id="jsonfileinput" accept="application/json" />
+<input type="file" id="mediafileinput" accept="image/*,video/*,audio/*" multiple />
+
+<!-- Background picker modal -->
+<div class="modal-backdrop" id="modal-bg">
+  <div class="modal">
+    <div class="modal-head">Sayfa Arka Planı</div>
+    <div class="modal-body">
+      <div class="bg-row">
+        <div class="bgopt selected" data-bg="white" title="Beyaz Tahta" style="background:#fff;"></div>
+        <div class="bgopt" data-bg="lined" title="Düz Çizgili Tahta" style="background:#fff;background-image:linear-gradient(#94a3b8 1px,transparent 1px);background-size:100% 9px;"></div>
+        <div class="bgopt" data-bg="isometric" title="İzometrik Tahta" style="background:#fff;background-image:repeating-linear-gradient(30deg,#94a3b8 0 1px,transparent 1px 10px),repeating-linear-gradient(150deg,#94a3b8 0 1px,transparent 1px 10px);"></div>
+        <div class="bgopt" data-bg="grid" title="Kareli Tahta" style="background:#fff;background-image:linear-gradient(#94a3b8 1px,transparent 1px),linear-gradient(90deg,#94a3b8 1px,transparent 1px);background-size:10px 10px;"></div>
+        <div class="bgopt" data-bg="dot" title="Noktalı Tahta" style="background:#fff;background-image:radial-gradient(#94a3b8 1.2px,transparent 1.4px);background-size:10px 10px;"></div>
+        <div class="bgopt" data-bg="dark" title="Karatahta" style="background:#111726;"></div>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn" data-close="modal-bg">Kapat</button></div>
+  </div>
+</div>
+
+<!-- Pen settings modal -->
+<div class="modal-backdrop" id="modal-pen">
+  <div class="modal">
+    <div class="modal-head">Kalem ve Dokunma</div>
+    <div class="modal-body">
+      <div class="radio-row"><input type="checkbox" id="chk-palm"/> <label for="chk-palm">Sadece kalemle çiz (parmak dokunmasını yok say)</label></div>
+      <div class="radio-row"><input type="checkbox" id="chk-smooth" checked/> <label for="chk-smooth">Çizgi yumuşatma</label></div>
+    </div>
+    <div class="modal-foot"><button class="btn primary" data-close="modal-pen">Tamam</button></div>
+  </div>
+</div>
+
+<!-- Confirm modal -->
+<div class="modal-backdrop" id="modal-confirm">
+  <div class="modal">
+    <div class="modal-head" id="confirm-title">Onay</div>
+    <div class="modal-body" id="confirm-body"></div>
+    <div class="modal-foot"><button class="btn" id="confirm-cancel">İptal</button><button class="btn primary" id="confirm-ok">Tamam</button></div>
+  </div>
+</div>
+
+<!-- Text input modal -->
+<div class="modal-backdrop" id="modal-text">
+  <div class="modal">
+    <div class="modal-head">Metin Ekle</div>
+    <div class="modal-body">
+      <div class="field"><textarea id="text-input" class="names" style="min-height:70px;" placeholder="Metni yaz..."></textarea></div>
+    </div>
+    <div class="modal-foot"><button class="btn" data-close="modal-text">İptal</button><button class="btn primary" id="text-ok">Ekle</button></div>
+  </div>
 </div>
 
 <script>
-(() => {
-  if (window.pdfjsLib) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+/* ============================================================
+   MG Matematik Akıllı Tahta — v2
+   Sıfırdan yazılmış sürüm.
+============================================================ */
+(function(){
+"use strict";
+
+const $ = s=>document.querySelector(s);
+const $$ = s=>Array.from(document.querySelectorAll(s));
+
+/* ---------------- Confirm modal (replaces native confirm()) ---------------- */
+function askConfirm(title, body, onYes){
+  $("#confirm-title").textContent = title;
+  $("#confirm-body").textContent = body;
+  $("#modal-confirm").classList.add("show");
+  const okBtn = $("#confirm-ok"), cancelBtn = $("#confirm-cancel");
+  function cleanup(){ $("#modal-confirm").classList.remove("show"); okBtn.onclick=null; cancelBtn.onclick=null; }
+  okBtn.onclick = ()=>{ cleanup(); onYes(); };
+  cancelBtn.onclick = ()=> cleanup();
+}
+
+/* ---------------- Toast ---------------- */
+let toastTimer=null;
+function showToast(msg, linkText, linkFn){
+  const t = $("#toast");
+  t.innerHTML = msg + (linkText? ` <a id="toast-link">${linkText}</a>`:"");
+  if(linkText && linkFn){ $("#toast-link").onclick = linkFn; }
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove("show"), 3200);
+}
+
+/* ---------------- State ---------------- */
+const PAGE_W = 1280, PAGE_H = 800;
+const LINE_TOOL_DEFS = {
+  "line-segment": {variant:"segment", dashed:false},
+  "line-ray": {variant:"ray", dashed:false},
+  "line-inf": {variant:"infline", dashed:false},
+  "line-segment-dash": {variant:"segment", dashed:true},
+  "line-ray-dash": {variant:"ray", dashed:true},
+  "line-inf-dash": {variant:"infline", dashed:true},
+};
+function activateDrawTool(name, label){
+  state.tool = name; clearSelection(); syncToolUI();
+  showToast((label||"Araç")+" seçildi — tuvale çizin");
+}
+const SHAPE_DEFAULT_SCALE = { poly2d:70, poly3d:70, coord:40, numberline:40 };
+const NUMBERLINE_UNIT = 40; // fixed px-per-unit spacing — enlarging the shape adds more numbers instead of stretching the gaps
+const state = {
+  tool: "pen",
+  color: "#15181f",
+  size: 7,
+  pages: [ newPage() ],
+  pageIndex: 0,
+  scale: 1,
+  offsetX: 40, offsetY: 40,
+  pointers: new Map(),
+  activeStroke: null,
+  selection: [],           // array of object indices on current page
+  marquee: null,
+  dragMode: null,          // 'move' | 'resize' | 'marquee' | null
+  dragHandle: null,
+  dragStart: null,
+  clipboard: null,
+  history: [],
+  future: [],
+  shapeRecognition: false,
+  penOnly: false,
+  smoothing: true,
+  penStyle: "ballpoint",
+  penSizes: {},
+  theme: "light",
+  laserStrokes: [],
+  laserStyle: "filled",
+  laserFollowPos: null,
+  rawPointers: new Map(),
+  gesture: null,
+  mediaEls: [],            // DOM overlay media elements {id,el,x,y,w,h,page}
+};
+
+function newPage(){
+  return { objects: [], background: "white" };
+}
+function curPage(){ return state.pages[state.pageIndex]; }
+
+/* ---------------- Canvas setup ---------------- */
+const canvas = $("#board");
+const ctx = canvas.getContext("2d");
+canvas.width = PAGE_W; canvas.height = PAGE_H;
+const stage = $("#stage");
+const stageWrap = $("#stage-wrap");
+const laserCanvas = document.createElement("canvas");
+laserCanvas.width = PAGE_W; laserCanvas.height = PAGE_H;
+const laserCtx = laserCanvas.getContext("2d");
+const scratchCanvas = document.createElement("canvas");
+scratchCanvas.width = PAGE_W; scratchCanvas.height = PAGE_H;
+const scratchCtx = scratchCanvas.getContext("2d");
+
+function applyTransform(){
+  stage.style.transform = `translate(${state.offsetX}px,${state.offsetY}px) scale(${state.scale})`;
+  $("#zoom-label").textContent = Math.round(state.scale*100)+"%";
+  $("#zoom-indicator").innerHTML = `🔍 %${Math.round(state.scale*100)} ⌄`;
+}
+function fitToScreen(){
+  const w = stageWrap.clientWidth-60, h = stageWrap.clientHeight-60;
+  const s = Math.min(w/PAGE_W, h/PAGE_H);
+  state.scale = Math.max(0.2, Math.min(2.5, s));
+  state.offsetX = (stageWrap.clientWidth - PAGE_W*state.scale)/2;
+  state.offsetY = (stageWrap.clientHeight - PAGE_H*state.scale)/2;
+  applyTransform();
+}
+window.addEventListener("resize", fitToScreen);
+
+/* ---------------- History (undo/redo) ---------------- */
+function snapshot(){
+  return JSON.stringify(curPage().objects);
+}
+function pushHistory(){
+  state.history.push({page: state.pageIndex, data: snapshot()});
+  if(state.history.length>60) state.history.shift();
+  state.future = [];
+  updateUndoRedoBtns();
+  markDirty();
+}
+function undo(){
+  if(!state.history.length) return;
+  const h = state.history.pop();
+  state.future.push({page: h.page, data: JSON.stringify(state.pages[h.page].objects)});
+  state.pages[h.page].objects = JSON.parse(h.data);
+  state.pageIndex = h.page;
+  clearSelection();
+  renderAll();
+  updateUndoRedoBtns();
+}
+function redo(){
+  if(!state.future.length) return;
+  const h = state.future.pop();
+  state.history.push({page: h.page, data: JSON.stringify(state.pages[h.page].objects)});
+  state.pages[h.page].objects = JSON.parse(h.data);
+  state.pageIndex = h.page;
+  clearSelection();
+  renderAll();
+  updateUndoRedoBtns();
+}
+function updateUndoRedoBtns(){
+  $("#btn-undo").disabled = state.history.length===0;
+  $("#btn-redo").disabled = state.future.length===0;
+}
+let dirtyTimer=null;
+function markDirty(){
+  $("#save-status").innerHTML = "☁️ Kaydediliyor...";
+  clearTimeout(dirtyTimer);
+  dirtyTimer = setTimeout(()=>{
+    saveLocal();
+    $("#save-status").innerHTML = "☁️ Kaydedildi ✓";
+  }, 500);
+}
+
+/* ---------------- Local persistence ---------------- */
+function saveLocal(){
+  try{
+    localStorage.setItem("mgtahta_v2_autosave", JSON.stringify({
+      pages: state.pages, title: $("#doc-title").value
+    }));
+  }catch(e){}
+}
+function loadLocal(){
+  try{
+    const raw = localStorage.getItem("mgtahta_v2_autosave");
+    if(!raw) return;
+    const data = JSON.parse(raw);
+    if(data.pages && data.pages.length){
+      state.pages = data.pages;
+      $("#doc-title").value = data.title || "Başlıksız";
+    }
+  }catch(e){}
+}
+
+/* ---------------- Drawing helpers ---------------- */
+const bgCache = {};
+function getBgCanvas(bg){
+  if(bgCache[bg]) return bgCache[bg];
+  const c = document.createElement("canvas"); c.width=PAGE_W; c.height=PAGE_H;
+  const g = c.getContext("2d");
+  paintBackground(g, bg);
+  bgCache[bg] = c;
+  return c;
+}
+function paintBackground(g, bg){
+  g.fillStyle = (bg==="dark") ? "#111726" : "#ffffff";
+  g.fillRect(0,0,PAGE_W,PAGE_H);
+  const lineColor = bg==="dark" ? "rgba(203,213,225,.22)" : "rgba(100,116,139,.35)";
+  if(bg==="lined"){
+    g.strokeStyle = lineColor; g.lineWidth=1;
+    for(let y=36;y<=PAGE_H;y+=36){ g.beginPath(); g.moveTo(0,y+0.5); g.lineTo(PAGE_W,y+0.5); g.stroke(); }
+    // margin line
+    g.strokeStyle = "rgba(239,68,88,.45)";
+    g.beginPath(); g.moveTo(70,0); g.lineTo(70,PAGE_H); g.stroke();
+  } else if(bg==="isometric"){
+    g.strokeStyle = lineColor; g.lineWidth=1;
+    const step=28;
+    for(let x=0;x<=PAGE_W;x+=step){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,PAGE_H); g.stroke(); }
+    const tan30 = Math.tan(Math.PI/6);
+    const span = PAGE_H/tan30;
+    for(let x0=-span; x0<=PAGE_W+span; x0+=step){
+      g.beginPath(); g.moveTo(x0,0); g.lineTo(x0+span,PAGE_H); g.stroke();
+      g.beginPath(); g.moveTo(x0,0); g.lineTo(x0-span,PAGE_H); g.stroke();
+    }
+  } else if(bg==="grid"){ // legacy support for older saved files
+    g.strokeStyle = lineColor; g.lineWidth=1;
+    for(let x=0;x<=PAGE_W;x+=32){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,PAGE_H); g.stroke(); }
+    for(let y=0;y<=PAGE_H;y+=32){ g.beginPath(); g.moveTo(0,y); g.lineTo(PAGE_W,y); g.stroke(); }
+  } else if(bg==="dot"){ // legacy support for older saved files
+    g.fillStyle = lineColor;
+    for(let x=16;x<PAGE_W;x+=28) for(let y=16;y<PAGE_H;y+=28){ g.beginPath(); g.arc(x,y,1.4,0,7); g.fill(); }
   }
+}
+function drawBackground(g, bg){
+  g.drawImage(getBgCanvas(bg||"white"), 0, 0);
+}
 
-  const canvas = document.getElementById("board");
-  const ctx = canvas.getContext("2d");
-  const stage = document.getElementById("stage");
-
-  const state = {
-    tool: "pen",
-    color: "#38bdf8",
-    scale: 1,
-    offsetX: 0,
-    offsetY: 0,
-    sizes: {
-      select: 4,
-      pen: 4,
-      highlighter: 18,
-      eraser: 24,
-      laser: 5,
-      line: 3,
-      angle: 3,
-      rect: 3,
-      circle: 3,
-      coord: 2,
-      numberline: 2
-    },
-    pages: [
-      { id: 1, bg: "white", objects: [], bgImage: null, pdfDoc: null, pdfPageNum: null }
-    ],
-    activePageIndex: 0,
-    activeStroke: null,
-    selectedIndex: null,
-    dragOffset: null,
-    laserStrokes: [],
-    pointers: new Map(),
-    gesture: null
-  };
-
-  function currentPage() {
-    return state.pages[state.activePageIndex];
+function strokePathSmooth(g, pts){
+  if(pts.length<2){ return; }
+  g.beginPath();
+  g.moveTo(pts[0].x, pts[0].y);
+  for(let i=1;i<pts.length-1;i++){
+    const mx=(pts[i].x+pts[i+1].x)/2, my=(pts[i].y+pts[i+1].y)/2;
+    g.quadraticCurveTo(pts[i].x,pts[i].y,mx,my);
   }
+  g.lineTo(pts[pts.length-1].x, pts[pts.length-1].y);
+  g.stroke();
+}
 
-  function showToast(msg, url = null) {
-    const toast = document.getElementById("toast");
-    const text = document.getElementById("toast-text");
-    const link = document.getElementById("toast-link");
-    text.textContent = msg;
-    if (url) {
-      link.href = url;
-      link.style.display = "inline";
+function drawArrowhead(g,x,y,angle,size,color){
+  g.save();
+  g.translate(x,y); g.rotate(angle);
+  g.fillStyle=color;
+  g.beginPath(); g.moveTo(0,0); g.lineTo(-size,-size*0.42); g.lineTo(-size,size*0.42); g.closePath(); g.fill();
+  g.restore();
+}
+function clipRayToPage(x1,y1,x2,y2,W,H){
+  let dx=x2-x1, dy=y2-y1;
+  if(Math.abs(dx)<1e-6 && Math.abs(dy)<1e-6) return {x:x2,y:y2};
+  let tMax = Infinity;
+  if(dx>0) tMax = Math.min(tMax,(W-x1)/dx);
+  else if(dx<0) tMax = Math.min(tMax,(0-x1)/dx);
+  if(dy>0) tMax = Math.min(tMax,(H-y1)/dy);
+  else if(dy<0) tMax = Math.min(tMax,(0-y1)/dy);
+  if(!isFinite(tMax) || tMax<1) tMax=1;
+  return {x:x1+dx*tMax, y:y1+dy*tMax};
+}
+function drawFountainStroke(g,o){
+  const pts=o.points; if(pts.length<2) return;
+  g.strokeStyle=o.color; g.lineCap="round"; g.lineJoin="round";
+  const dists=[];
+  for(let i=1;i<pts.length;i++) dists.push(Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y));
+  const maxD=Math.max(1,...dists), minD=Math.min(...dists);
+  for(let i=1;i<pts.length;i++){
+    const d=dists[i-1];
+    const t = maxD>minD ? (d-minD)/(maxD-minD) : 0;
+    const w = o.size*(1.6-t*1.0);
+    g.lineWidth=Math.max(1,w);
+    g.beginPath(); g.moveTo(pts[i-1].x,pts[i-1].y); g.lineTo(pts[i].x,pts[i].y); g.stroke();
+  }
+}
+/* builds a smooth variable-width ribbon (filled polygon) along pts, instead of
+   stroking segment-by-segment — avoids the hard width-jump seams a per-segment
+   stroke leaves at each point, which is what made the calligraphy pen/brush look
+   wrong before: real calligraphy/brush strokes taper continuously. */
+function fillRibbon(g, pts, widths, color, alpha){
+  if(pts.length<2) return;
+  const left=[], right=[];
+  for(let i=0;i<pts.length;i++){
+    let dx,dy;
+    if(i===0){ dx=pts[1].x-pts[0].x; dy=pts[1].y-pts[0].y; }
+    else if(i===pts.length-1){ dx=pts[i].x-pts[i-1].x; dy=pts[i].y-pts[i-1].y; }
+    else { dx=pts[i+1].x-pts[i-1].x; dy=pts[i+1].y-pts[i-1].y; }
+    const len=Math.hypot(dx,dy)||1;
+    const nx=-dy/len, ny=dx/len;
+    const w=widths[i]/2;
+    left.push({x:pts[i].x+nx*w, y:pts[i].y+ny*w});
+    right.push({x:pts[i].x-nx*w, y:pts[i].y-ny*w});
+  }
+  g.save();
+  if(alpha!==undefined) g.globalAlpha=alpha;
+  g.fillStyle=color;
+  g.beginPath();
+  g.moveTo(left[0].x,left[0].y);
+  for(let i=1;i<left.length;i++) g.lineTo(left[i].x,left[i].y);
+  for(let i=right.length-1;i>=0;i--) g.lineTo(right[i].x,right[i].y);
+  g.closePath(); g.fill();
+  g.beginPath(); g.arc(pts[0].x,pts[0].y,widths[0]/2,0,Math.PI*2); g.fill();
+  g.beginPath(); g.arc(pts[pts.length-1].x,pts[pts.length-1].y,widths[pts.length-1]/2,0,Math.PI*2); g.fill();
+  g.restore();
+}
+function drawCalligraphyNib(g,o){
+  const pts=o.points; if(pts.length<2) return;
+  const nibAngle = Math.PI/4;
+  const widths = pts.map((p,i)=>{
+    let dx,dy;
+    if(i===0){ dx=pts[1].x-pts[0].x; dy=pts[1].y-pts[0].y; }
+    else if(i===pts.length-1){ dx=pts[i].x-pts[i-1].x; dy=pts[i].y-pts[i-1].y; }
+    else { dx=pts[i+1].x-pts[i-1].x; dy=pts[i+1].y-pts[i-1].y; }
+    const segAngle = Math.atan2(dy,dx);
+    const diff = Math.abs(Math.sin(segAngle-nibAngle));
+    return Math.max(1.4, o.size*(0.28+diff*1.5));
+  });
+  fillRibbon(g, pts, widths, o.color);
+}
+function drawCalligraphyBrush(g,o){
+  const pts=o.points; if(pts.length<2) return;
+  const dists=[0];
+  for(let i=1;i<pts.length;i++) dists.push(Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y));
+  const nz = dists.filter(d=>d>0);
+  const maxD=Math.max(1,...nz), minD=nz.length?Math.min(...nz):0;
+  const widths = pts.map((p,i)=>{
+    const d = i===0 ? (dists[1]||0) : dists[i];
+    const t = maxD>minD ? (d-minD)/(maxD-minD) : 0;
+    return Math.max(2, o.size*(2.3-t*1.7));
+  });
+  fillRibbon(g, pts, widths, o.color, 0.88);
+}
+function drawObject(g, o){
+  g.save();
+  if(o.type==="path" || o.type==="highlighter"){
+    if(o.type==="highlighter"){
+      // draw solid onto a scratch canvas first, then composite once with alpha —
+      // stroking directly with globalAlpha<1 makes self-overlapping passes stack up
+      // into dark blotches wherever the pen slowed down or re-traced.
+      scratchCtx.clearRect(0,0,PAGE_W,PAGE_H);
+      scratchCtx.save();
+      scratchCtx.strokeStyle=o.color; scratchCtx.lineWidth=o.size*2.4; scratchCtx.lineCap="round"; scratchCtx.lineJoin="round";
+      strokePathSmooth(scratchCtx, o.points);
+      scratchCtx.restore();
+      g.globalAlpha=0.38;
+      g.drawImage(scratchCanvas,0,0);
+    } else if(o.penStyle==="pencil"){
+      g.strokeStyle=o.color; g.lineCap="round"; g.lineJoin="round";
+      g.globalAlpha=0.6; g.lineWidth=Math.max(1,o.size*0.8);
+      strokePathSmooth(g,o.points);
+      g.globalAlpha=0.3; g.lineWidth=Math.max(1,o.size*0.5);
+      strokePathSmooth(g,o.points);
+    } else if(o.penStyle==="fountain"){
+      drawFountainStroke(g,o);
+    } else if(o.penStyle==="calligraphy"){
+      drawCalligraphyNib(g,o);
+    } else if(o.penStyle==="brush"){
+      drawCalligraphyBrush(g,o);
     } else {
-      link.style.display = "none";
+      g.strokeStyle = o.color; g.lineWidth = o.size; g.lineCap="round"; g.lineJoin="round";
+      strokePathSmooth(g, o.points);
     }
-    toast.style.display = "flex";
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => { toast.style.display = "none"; }, 5500);
-  }
-
-  function resizeCanvas() {
-    const dpr = window.devicePixelRatio || 1;
-    const rect = stage.getBoundingClientRect();
-    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    render();
-  }
-
-  function screenToWorld(x, y) {
-    return {
-      x: (x - state.offsetX) / state.scale,
-      y: (y - state.offsetY) / state.scale
-    };
-  }
-
-  function drawArrowHead(targetCtx, x1, y1, x2, y2, size) {
-    const angle = Math.atan2(y2 - y1, x2 - x1);
-    const len = Math.max(8, size * 3.2);
-    targetCtx.beginPath();
-    targetCtx.moveTo(x2, y2);
-    targetCtx.lineTo(x2 - len * Math.cos(angle - Math.PI / 6), y2 - len * Math.sin(angle - Math.PI / 6));
-    targetCtx.moveTo(x2, y2);
-    targetCtx.lineTo(x2 - len * Math.cos(angle + Math.PI / 6), y2 - len * Math.sin(angle + Math.PI / 6));
-    targetCtx.stroke();
-  }
-
-  function drawBackground(targetCtx, page, width, height, zoom) {
-    targetCtx.save();
-    if (page.bg === "dark") {
-      targetCtx.fillStyle = "#0f172a";
-    } else {
-      targetCtx.fillStyle = "#ffffff";
+  } else if(o.type==="line"){
+    const variant=o.variant||"segment";
+    let dx1=o.x1,dy1=o.y1,dx2=o.x2,dy2=o.y2;
+    if(variant==="ray"){ const e=clipRayToPage(o.x1,o.y1,o.x2,o.y2,PAGE_W,PAGE_H); dx2=e.x; dy2=e.y; }
+    else if(variant==="infline"){
+      const e2=clipRayToPage(o.x1,o.y1,o.x2,o.y2,PAGE_W,PAGE_H);
+      const e1=clipRayToPage(o.x2,o.y2,o.x1,o.y1,PAGE_W,PAGE_H);
+      dx1=e1.x; dy1=e1.y; dx2=e2.x; dy2=e2.y;
     }
-    targetCtx.fillRect(0, 0, width, height);
-
-    if (page.bgImage) {
-      targetCtx.drawImage(page.bgImage, 0, 0, width, height);
+    g.strokeStyle=o.color; g.lineWidth=o.size; g.lineCap=o.dashed?"butt":"round";
+    if(o.dashed) g.setLineDash([Math.max(6,o.size*1.6), Math.max(5,o.size*1.3)]);
+    g.beginPath(); g.moveTo(dx1,dy1); g.lineTo(dx2,dy2); g.stroke();
+    g.setLineDash([]);
+    const headLen=Math.max(10,o.size*2.2);
+    if(variant==="ray" || variant==="infline"){
+      drawArrowhead(g,dx2,dy2, Math.atan2(o.y2-o.y1,o.x2-o.x1), headLen, o.color);
     }
+    if(variant==="infline"){
+      drawArrowhead(g,dx1,dy1, Math.atan2(o.y1-o.y2,o.x1-o.x2), headLen, o.color);
+    }
+  } else if(o.type==="angle"){
+    g.strokeStyle=o.color; g.lineWidth=o.size; g.lineCap="round";
+    g.beginPath(); g.moveTo(o.x1,o.y1); g.lineTo(o.cx,o.cy); g.lineTo(o.x2,o.y2); g.stroke();
+    const a1=Math.atan2(o.x1-o.cx,o.y1-o.cy), a2=Math.atan2(o.x2-o.cx,o.y2-o.cy);
+    g.beginPath(); g.arc(o.cx,o.cy,30,-a1+Math.PI/2,-a2+Math.PI/2); g.strokeStyle=o.color; g.lineWidth=1.5; g.stroke();
+    const headLen=Math.max(10,o.size*2.2);
+    drawArrowhead(g,o.x1,o.y1, Math.atan2(o.y1-o.cy,o.x1-o.cx), headLen, o.color);
+    drawArrowhead(g,o.x2,o.y2, Math.atan2(o.y2-o.cy,o.x2-o.cx), headLen, o.color);
+  } else if(o.type==="rect"){
+    g.strokeStyle=o.color; g.lineWidth=o.size;
+    g.strokeRect(Math.min(o.x1,o.x2), Math.min(o.y1,o.y2), Math.abs(o.x2-o.x1), Math.abs(o.y2-o.y1));
+  } else if(o.type==="circle"){
+    g.strokeStyle=o.color; g.lineWidth=o.size;
+    const r = Math.hypot(o.x2-o.x1,o.y2-o.y1);
+    g.beginPath(); g.arc(o.x1,o.y1,r,0,Math.PI*2); g.stroke();
+  } else if(o.type==="coord"){
+    drawCoord(g,o);
+  } else if(o.type==="numberline"){
+    drawNumberline(g,o);
+  } else if(o.type==="poly2d"){
+    drawPoly2d(g,o);
+  } else if(o.type==="poly3d"){
+    drawPoly3d(g,o);
+  } else if(o.type==="text"){
+    g.fillStyle=o.color; g.font = `${o.size*4+14}px "Segoe UI",Arial`;
+    o.text.split("\n").forEach((line,i)=> g.fillText(line, o.x, o.y + i*(o.size*4+18)));
+  } else if(o.type==="image"){
+    if(o._img) g.drawImage(o._img, o.x, o.y, o.w, o.h);
+  }
+  g.restore();
+}
+function drawCoord(g,o){
+  const s=o.unit||NUMBERLINE_UNIT, hx=o.halfX||7, hy=o.halfY||5;
+  const xL=o.cx-s*hx, xR=o.cx+s*hx, yT=o.cy-s*hy, yB=o.cy+s*hy;
+  g.strokeStyle=o.color; g.lineWidth=Math.max(1.2,o.size*0.4);
+  g.beginPath(); g.moveTo(xL,o.cy); g.lineTo(xR,o.cy); g.moveTo(o.cx,yT); g.lineTo(o.cx,yB); g.stroke();
+  const headLen=Math.max(9,(o.size||4)*1.8);
+  drawArrowhead(g,xR,o.cy,0,headLen,o.color);
+  drawArrowhead(g,xL,o.cy,Math.PI,headLen,o.color);
+  drawArrowhead(g,o.cx,yT,-Math.PI/2,headLen,o.color);
+  drawArrowhead(g,o.cx,yB,Math.PI/2,headLen,o.color);
+  g.font="11px Arial"; g.textAlign="center";
+  for(let i=-(hx-1);i<=(hx-1);i++){ if(i===0) continue; g.beginPath(); g.moveTo(o.cx+i*s,o.cy-4); g.lineTo(o.cx+i*s,o.cy+4); g.stroke(); g.fillStyle=o.color; g.fillText(String(i), o.cx+i*s, o.cy+16); }
+  g.textAlign="right";
+  for(let i=-(hy-1);i<=(hy-1);i++){ if(i===0) continue; g.beginPath(); g.moveTo(o.cx-4,o.cy+i*s); g.lineTo(o.cx+4,o.cy+i*s); g.stroke(); g.fillStyle=o.color; g.fillText(String(-i), o.cx-8, o.cy+i*s+4); }
+  g.textAlign="left";
+  g.fillStyle=o.color; g.font="13px Arial";
+  g.fillText("x", xR+headLen+4, o.cy+4); g.fillText("y", o.cx-4, yT-headLen-4);
+}
+function drawNumberline(g,o){
+  const s=o.unit||NUMBERLINE_UNIT, half=o.half||8;
+  const xL=o.cx-s*half, xR=o.cx+s*half;
+  g.strokeStyle=o.color; g.lineWidth=Math.max(1.2,o.size*0.4);
+  g.beginPath(); g.moveTo(xL,o.cy); g.lineTo(xR,o.cy); g.stroke();
+  const headLen=Math.max(9,(o.size||4)*1.8);
+  drawArrowhead(g,xR,o.cy,0,headLen,o.color);
+  drawArrowhead(g,xL,o.cy,Math.PI,headLen,o.color);
+  g.font="12px Arial"; g.fillStyle=o.color; g.textAlign="center";
+  for(let i=-half;i<=half;i++){
+    const x=o.cx+i*s;
+    g.beginPath(); g.moveTo(x,o.cy-6); g.lineTo(x,o.cy+6); g.stroke();
+    g.fillText(String(i), x, o.cy+22);
+  }
+  g.textAlign="left";
+}
 
-    const step = 36;
-    if (page.bg === "grid") {
-      targetCtx.strokeStyle = "rgba(15, 23, 42, 0.12)";
-      targetCtx.lineWidth = 1 / zoom;
-      targetCtx.beginPath();
-      for (let x = 0; x <= width; x += step) { targetCtx.moveTo(x, 0); targetCtx.lineTo(x, height); }
-      for (let y = 0; y <= height; y += step) { targetCtx.moveTo(0, y); targetCtx.lineTo(width, y); }
-      targetCtx.stroke();
-    } else if (page.bg === "dot") {
-      targetCtx.fillStyle = "rgba(15, 23, 42, 0.25)";
-      for (let x = step; x < width; x += step) {
-        for (let y = step; y < height; y += step) {
-          targetCtx.beginPath();
-          targetCtx.arc(x, y, 1.4 / zoom, 0, Math.PI * 2);
-          targetCtx.fill();
+/* ---------------- 2D / 3D geometric shapes ---------------- */
+function regularPolygonPoints(n, s, startAngle){
+  startAngle = (startAngle===undefined) ? -Math.PI/2 : startAngle;
+  const pts=[];
+  for(let i=0;i<n;i++){ const a=startAngle+i*2*Math.PI/n; pts.push([Math.cos(a)*s, Math.sin(a)*s]); }
+  return pts;
+}
+const POLY2D_DEFS = {
+  square: (s)=> [[-s,-s],[s,-s],[s,s],[-s,s]],
+  triangle: (s)=> [[-s,s],[0.3*s,-s],[s,0.6*s]],
+  righttriangle: (s)=> [[-s,s],[-s,-s],[s,s]],
+  equitriangle: (s)=> [[0,-s],[-0.87*s,0.5*s],[0.87*s,0.5*s]],
+  parallelogram: (s)=> [[-s,s],[-0.4*s,-s],[s,-s],[0.4*s,s]],
+  rhombus: (s)=> [[0,-s],[s,0],[0,s],[-s,0]],
+  kite: (s)=> [[0,-s],[0.7*s,-0.1*s],[0,s],[-0.7*s,-0.1*s]],
+  trapezoid: (s)=> [[-s,s],[-0.5*s,-s],[0.5*s,-s],[s,s]],
+  pentagon: (s)=> regularPolygonPoints(5,s),
+  hexagon: (s)=> regularPolygonPoints(6,s),
+};
+const POLY2D_NAMES = {square:"Kare",triangle:"Üçgen",righttriangle:"Dik Üçgen",equitriangle:"Eşkenar Üçgen",
+  parallelogram:"Paralelkenar",rhombus:"Eşkenar Dörtgen",kite:"Deltoid",trapezoid:"Yamuk",pentagon:"Düzgün Beşgen",hexagon:"Düzgün Altıgen"};
+function drawPoly2d(g,o){
+  const pts = POLY2D_DEFS[o.kind](o.scale||70).map(([x,y])=>[o.cx+x,o.cy+y]);
+  g.strokeStyle=o.color; g.lineWidth=Math.max(1.2,o.size*0.4);
+  g.beginPath(); g.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<pts.length;i++) g.lineTo(pts[i][0],pts[i][1]);
+  g.closePath(); g.stroke();
+}
+function poly2dBounds(o){
+  const pts = POLY2D_DEFS[o.kind](o.scale||70).map(([x,y])=>[o.cx+x,o.cy+y]);
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  pts.forEach(([x,y])=>{minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);});
+  return {x:minX-6,y:minY-6,w:(maxX-minX)+12,h:(maxY-minY)+12};
+}
+const POLY3D_NAMES = {cube:"Küp",cuboid:"Dikdörtgenler Prizması",sqprism:"Kare Prizma",triprism:"Üçgen Prizma",sqpyramid:"Kare Piramit",
+  rectpyramid:"Dikdörtgen Piramit",tripyramid:"Üçgen Piramit",tetrahedron:"Düzgün Dörtyüzlü",cylinder:"Silindir",cone:"Koni",sphere:"Küre",
+  conefrustum:"Kesik Koni",pyramidfrustum:"Kesik Piramit",spherefrustum:"Kesik Küre"};
+function obliqueSquare(cx,cy,s){
+  return [[-s,0.25*s],[0,0.65*s],[s,0.25*s],[0,-0.15*s]].map(([x,y])=>[cx+x,cy+y]);
+}
+function drawPoly3d(g,o){
+  const s=o.scale||70, cx=o.cx, cy=o.cy, lw=Math.max(1.2,o.size*0.4);
+  g.strokeStyle=o.color; g.lineWidth=lw;
+  function seg(x1,y1,x2,y2,dashed){ g.save(); if(dashed) g.setLineDash([5,4]); g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); g.restore(); }
+  function poly(pts,dashed){ g.save(); if(dashed) g.setLineDash([5,4]); g.beginPath(); g.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++) g.lineTo(pts[i][0],pts[i][1]); g.closePath(); g.stroke(); g.restore(); }
+  function ellipseArc(ecx,ecy,rx,ry,a1,a2,dashed){ g.save(); if(dashed) g.setLineDash([5,4]); g.beginPath(); g.ellipse(ecx,ecy,rx,ry,0,a1,a2); g.stroke(); g.restore(); }
+
+  if(o.kind==="cube" || o.kind==="cuboid" || o.kind==="sqprism"){
+    const hw = o.kind==="sqprism"? s*0.55 : s;
+    const hh = o.kind==="cuboid"? s*0.62 : (o.kind==="sqprism"? s*1.1 : s);
+    const d = {x:s*0.45,y:-s*0.32};
+    const F=[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([x,y])=>[cx+x,cy+y]);
+    const B=F.map(([x,y])=>[x+d.x,y+d.y]);
+    poly(B,true);
+    poly(F,false);
+    for(let i=0;i<4;i++) seg(F[i][0],F[i][1],B[i][0],B[i][1],false);
+  } else if(o.kind==="triprism"){
+    const d={x:s*0.5,y:-s*0.35};
+    const F=[[0,-s],[-s*0.9,s*0.8],[s*0.9,s*0.8]].map(([x,y])=>[cx+x,cy+y]);
+    const B=F.map(([x,y])=>[x+d.x,y+d.y]);
+    poly(B,true);
+    poly(F,false);
+    for(let i=0;i<3;i++) seg(F[i][0],F[i][1],B[i][0],B[i][1],false);
+  } else if(o.kind==="sqpyramid"){
+    const base=[[-s,0.25*s],[0,0.65*s],[s,0.25*s],[0,-0.15*s]].map(([x,y])=>[cx+x,cy+y]); // left,front,right,back
+    const apex=[cx,cy-s*1.15];
+    seg(base[0][0],base[0][1],base[1][0],base[1][1],false);
+    seg(base[1][0],base[1][1],base[2][0],base[2][1],false);
+    seg(base[2][0],base[2][1],base[3][0],base[3][1],true);
+    seg(base[3][0],base[3][1],base[0][0],base[0][1],true);
+    base.forEach(([x,y])=> seg(apex[0],apex[1],x,y,false));
+  } else if(o.kind==="tripyramid"){
+    const base=[[-s*0.95,0.45*s],[s*0.95,0.45*s],[0,-0.25*s]].map(([x,y])=>[cx+x,cy+y]); // left,right,back
+    const apex=[cx,cy-s*1.1];
+    seg(base[0][0],base[0][1],base[1][0],base[1][1],false);
+    seg(base[1][0],base[1][1],base[2][0],base[2][1],true);
+    seg(base[2][0],base[2][1],base[0][0],base[0][1],true);
+    base.forEach(([x,y])=> seg(apex[0],apex[1],x,y,false));
+  } else if(o.kind==="cylinder"){
+    const rx=s*0.75, ry=s*0.26, topY=cy-s*0.85, botY=cy+s*0.85;
+    ellipseArc(cx,botY,rx,ry,Math.PI,2*Math.PI,true);
+    ellipseArc(cx,botY,rx,ry,0,Math.PI,false);
+    seg(cx-rx,topY,cx-rx,botY,false);
+    seg(cx+rx,topY,cx+rx,botY,false);
+    ellipseArc(cx,topY,rx,ry,0,2*Math.PI,false);
+  } else if(o.kind==="cone"){
+    const rx=s*0.78, ry=s*0.26, apexY=cy-s*1.05, baseY=cy+s*0.55;
+    ellipseArc(cx,baseY,rx,ry,Math.PI,2*Math.PI,true);
+    ellipseArc(cx,baseY,rx,ry,0,Math.PI,false);
+    seg(cx,apexY,cx-rx,baseY,false);
+    seg(cx,apexY,cx+rx,baseY,false);
+  } else if(o.kind==="sphere"){
+    g.beginPath(); g.arc(cx,cy,s,0,2*Math.PI); g.stroke();
+    ellipseArc(cx,cy,s,s*0.3,0,2*Math.PI,true);
+  } else if(o.kind==="tetrahedron"){
+    const base=[[-s*0.9,0.4*s],[s*0.9,0.4*s],[0,-0.45*s]].map(([x,y])=>[cx+x,cy+y]);
+    const apex=[cx,cy-s*1.05];
+    seg(base[0][0],base[0][1],base[1][0],base[1][1],false);
+    seg(base[1][0],base[1][1],base[2][0],base[2][1],true);
+    seg(base[2][0],base[2][1],base[0][0],base[0][1],true);
+    base.forEach(([x,y])=> seg(apex[0],apex[1],x,y,false));
+  } else if(o.kind==="rectpyramid"){
+    const base=[[-s*1.3,0.18*s],[0,0.5*s],[s*1.3,0.18*s],[0,-0.12*s]].map(([x,y])=>[cx+x,cy+y]);
+    const apex=[cx,cy-s*1.1];
+    seg(base[0][0],base[0][1],base[1][0],base[1][1],false);
+    seg(base[1][0],base[1][1],base[2][0],base[2][1],false);
+    seg(base[2][0],base[2][1],base[3][0],base[3][1],true);
+    seg(base[3][0],base[3][1],base[0][0],base[0][1],true);
+    base.forEach(([x,y])=> seg(apex[0],apex[1],x,y,false));
+  } else if(o.kind==="conefrustum"){
+    const rxTop=s*0.42, rxBot=s*0.78, ry1=s*0.14, ry2=s*0.26, topY=cy-s*0.6, botY=cy+s*0.6;
+    ellipseArc(cx,botY,rxBot,ry2,Math.PI,2*Math.PI,true);
+    ellipseArc(cx,botY,rxBot,ry2,0,Math.PI,false);
+    seg(cx-rxTop,topY,cx-rxBot,botY,false);
+    seg(cx+rxTop,topY,cx+rxBot,botY,false);
+    ellipseArc(cx,topY,rxTop,ry1,0,2*Math.PI,false);
+  } else if(o.kind==="pyramidfrustum"){
+    const bottom = obliqueSquare(cx, cy+s*0.5, s*0.95);
+    const top = obliqueSquare(cx, cy-s*0.5, s*0.45);
+    seg(bottom[0][0],bottom[0][1],bottom[1][0],bottom[1][1],false);
+    seg(bottom[1][0],bottom[1][1],bottom[2][0],bottom[2][1],false);
+    seg(bottom[2][0],bottom[2][1],bottom[3][0],bottom[3][1],true);
+    seg(bottom[3][0],bottom[3][1],bottom[0][0],bottom[0][1],true);
+    seg(top[0][0],top[0][1],top[1][0],top[1][1],false);
+    seg(top[1][0],top[1][1],top[2][0],top[2][1],false);
+    seg(top[2][0],top[2][1],top[3][0],top[3][1],true);
+    seg(top[3][0],top[3][1],top[0][0],top[0][1],true);
+    for(let i=0;i<4;i++) seg(bottom[i][0],bottom[i][1],top[i][0],top[i][1], i===3);
+  } else if(o.kind==="spherefrustum"){
+    const r=s*0.85, cutY=cy+r*0.35, ry=r*0.3;
+    const rxCut = Math.sqrt(Math.max(r*r*0.3, r*r-(cutY-cy)*(cutY-cy)*0.6));
+    g.beginPath(); g.arc(cx,cy,r,Math.PI,2*Math.PI); g.stroke();
+    seg(cx-r,cy,cx-rxCut,cutY,false);
+    seg(cx+r,cy,cx+rxCut,cutY,false);
+    ellipseArc(cx,cutY,rxCut,ry,Math.PI,2*Math.PI,true);
+    ellipseArc(cx,cutY,rxCut,ry,0,Math.PI,false);
+  }
+}
+function poly3dBounds(o){
+  const s=o.scale||70;
+  return {x:o.cx-s*1.6,y:o.cy-s*1.6,w:s*3.2,h:s*3.2};
+}
+let shapeInsertSeq=0;
+function insertShape2D(kind){
+  pushHistory();
+  shapeInsertSeq++;
+  const jitter=(shapeInsertSeq%6)*14;
+  const o = {type:"poly2d", kind, color:state.color, size:state.size, cx:PAGE_W/2+jitter, cy:PAGE_H/2+jitter, scale:70};
+  curPage().objects.push(o);
+  state.selection=[curPage().objects.length-1];
+  state.tool="select"; syncToolUI();
+  renderAll(); markDirty();
+  showToast((POLY2D_NAMES[kind]||"Şekil")+" eklendi");
+}
+function insertShape3D(kind){
+  pushHistory();
+  shapeInsertSeq++;
+  const jitter=(shapeInsertSeq%6)*14;
+  const o = {type:"poly3d", kind, color:state.color, size:state.size, cx:PAGE_W/2+jitter, cy:PAGE_H/2+jitter, scale:70};
+  curPage().objects.push(o);
+  state.selection=[curPage().objects.length-1];
+  state.tool="select"; syncToolUI();
+  renderAll(); markDirty();
+  showToast((POLY3D_NAMES[kind]||"Şekil")+" eklendi");
+}
+function insertAngleShape(){
+  pushHistory();
+  shapeInsertSeq++;
+  const jitter=(shapeInsertSeq%6)*14;
+  const cx=PAGE_W/2+jitter, cy=PAGE_H/2+jitter, s=80;
+  const o={type:"angle",color:state.color,size:state.size,cx,cy,x1:cx+s,y1:cy,x2:cx+s*Math.cos(-Math.PI/3),y2:cy+s*Math.sin(-Math.PI/3)};
+  curPage().objects.push(o);
+  state.selection=[curPage().objects.length-1];
+  state.tool="select"; syncToolUI();
+  renderAll(); markDirty();
+  showToast("Açı eklendi");
+}
+function insertCoordShape(){
+  pushHistory();
+  shapeInsertSeq++;
+  const jitter=(shapeInsertSeq%6)*10;
+  const o={type:"coord",color:state.color,size:state.size,cx:PAGE_W/2+jitter,cy:PAGE_H/2+jitter,scale:55};
+  curPage().objects.push(o);
+  state.selection=[curPage().objects.length-1];
+  state.tool="select"; syncToolUI();
+  renderAll(); markDirty();
+  showToast("Koordinat sistemi eklendi");
+}
+function insertNumberlineShape(){
+  pushHistory();
+  shapeInsertSeq++;
+  const jitter=(shapeInsertSeq%6)*10;
+  const o={type:"numberline",color:state.color,size:state.size,cx:PAGE_W/2+jitter,cy:PAGE_H/2+jitter,scale:40};
+  curPage().objects.push(o);
+  state.selection=[curPage().objects.length-1];
+  state.tool="select"; syncToolUI();
+  renderAll(); markDirty();
+  showToast("Sayı doğrusu eklendi");
+}
+
+function getObjectBounds(o){
+  switch(o.type){
+    case "path": case "highlighter": {
+      let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+      o.points.forEach(p=>{minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y);});
+      const pad=o.size*(o.penStyle==="fountain"?1.6:o.penStyle==="brush"?2.4:o.penStyle==="calligraphy"?1.9:1);
+      return {x:minX-pad,y:minY-pad,w:(maxX-minX)+pad*2,h:(maxY-minY)+pad*2};
+    }
+    case "line": {
+      let x1=o.x1,y1=o.y1,x2=o.x2,y2=o.y2;
+      if(o.variant==="ray"){ const e=clipRayToPage(x1,y1,x2,y2,PAGE_W,PAGE_H); x2=e.x; y2=e.y; }
+      else if(o.variant==="infline"){
+        const e2=clipRayToPage(x1,y1,x2,y2,PAGE_W,PAGE_H);
+        const e1=clipRayToPage(x2,y2,x1,y1,PAGE_W,PAGE_H);
+        x1=e1.x; y1=e1.y; x2=e2.x; y2=e2.y;
+      }
+      return {x:Math.min(x1,x2)-10,y:Math.min(y1,y2)-10,w:Math.abs(x2-x1)+20,h:Math.abs(y2-y1)+20};
+    }
+    case "angle":
+      return {x:Math.min(o.x1,o.x2,o.cx??o.x1)-10,y:Math.min(o.y1,o.y2,o.cy??o.y1)-10,
+        w:Math.abs((o.x2)-(o.x1))+20, h:Math.abs((o.y2)-(o.y1))+20};
+    case "rect":
+      return {x:Math.min(o.x1,o.x2),y:Math.min(o.y1,o.y2),w:Math.abs(o.x2-o.x1),h:Math.abs(o.y2-o.y1)};
+    case "circle": {
+      const r=Math.hypot(o.x2-o.x1,o.y2-o.y1);
+      return {x:o.x1-r,y:o.y1-r,w:r*2,h:r*2};
+    }
+    case "coord": { const s=o.unit||NUMBERLINE_UNIT, hx=o.halfX||7, hy=o.halfY||5; return {x:o.cx-s*hx,y:o.cy-s*hy,w:s*hx*2,h:s*hy*2}; }
+    case "numberline": { const s=o.unit||NUMBERLINE_UNIT, half=o.half||8; return {x:o.cx-s*half,y:o.cy-24,w:s*half*2,h:48}; }
+    case "poly2d": return poly2dBounds(o);
+    case "poly3d": return poly3dBounds(o);
+    case "text": return {x:o.x,y:o.y-(o.size*4+14), w: Math.max(40,(o.text.length||1)*(o.size*2+6)), h:(o.size*4+18)*(o.text.split("\n").length)};
+    case "image": return {x:o.x,y:o.y,w:o.w,h:o.h};
+    default: return {x:0,y:0,w:0,h:0};
+  }
+}
+function moveObjectBy(o,dx,dy){
+  switch(o.type){
+    case "path": case "highlighter": o.points.forEach(p=>{p.x+=dx;p.y+=dy;}); break;
+    case "line": o.x1+=dx;o.y1+=dy;o.x2+=dx;o.y2+=dy; break;
+    case "angle": o.x1+=dx;o.y1+=dy;o.x2+=dx;o.y2+=dy;o.cx+=dx;o.cy+=dy; break;
+    case "rect": case "circle": o.x1+=dx;o.y1+=dy;o.x2+=dx;o.y2+=dy; break;
+    case "coord": case "numberline": case "poly2d": case "poly3d": o.cx+=dx;o.cy+=dy; break;
+    case "text": o.x+=dx;o.y+=dy; break;
+    case "image": o.x+=dx;o.y+=dy; break;
+  }
+}
+
+/* ---------------- Render ---------------- */
+let needsLoop=false;
+function render(){
+  const g = ctx;
+  g.clearRect(0,0,PAGE_W,PAGE_H);
+  drawBackground(g, curPage().background);
+  curPage().objects.forEach(o=>drawObject(g,o));
+  if(state.activeStroke) drawObject(g, state.activeStroke);
+
+  // laser strokes (fade) — "filled" and "hollow" leave a CONNECTED trail (no gaps) that fades 1s after being drawn
+  const now = performance.now();
+  if(state.laserStyle!=="follow"){
+    state.laserStrokes = state.laserStrokes.filter(l=> now-l.t < 1000);
+    const pts = state.laserStrokes;
+    if(pts.length){
+      laserCtx.clearRect(0,0,PAGE_W,PAGE_H);
+      laserCtx.save();
+      laserCtx.lineCap="round"; laserCtx.lineJoin="round";
+      laserCtx.strokeStyle="#ef4458"; laserCtx.fillStyle="#ef4458";
+      const alphaOf = (p)=>{ const age=now-p.t; return age<700?1:Math.max(0,1-(age-700)/300); };
+      if(state.laserStyle==="hollow"){
+        // draw a solid tube, then punch the middle out so only the outline/edge remains (hollow)
+        laserCtx.globalCompositeOperation="source-over";
+        laserCtx.lineWidth=16;
+        for(let i=1;i<pts.length;i++){
+          laserCtx.globalAlpha=alphaOf(pts[i]);
+          laserCtx.beginPath(); laserCtx.moveTo(pts[i-1].x,pts[i-1].y); laserCtx.lineTo(pts[i].x,pts[i].y); laserCtx.stroke();
         }
-      }
-    }
-    targetCtx.restore();
-  }
-
-  function drawObject(targetCtx, obj, zoom, isSelected = false) {
-    targetCtx.save();
-    const strokeW = obj.size / zoom;
-    targetCtx.strokeStyle = obj.color;
-    targetCtx.fillStyle = obj.color;
-    targetCtx.lineWidth = strokeW;
-    targetCtx.lineCap = "round";
-    targetCtx.lineJoin = "round";
-
-    if (obj.tool === "highlighter") {
-      targetCtx.globalAlpha = 0.35;
-    }
-
-    if (obj.tool === "pen" || obj.tool === "highlighter" || obj.tool === "eraser") {
-      if (obj.tool === "eraser") targetCtx.strokeStyle = "#ffffff";
-      if (!obj.points || obj.points.length === 0) {
-        targetCtx.restore();
-        return;
-      }
-      targetCtx.beginPath();
-      targetCtx.moveTo(obj.points[0].x, obj.points[0].y);
-      for (let i = 1; i < obj.points.length; i++) {
-        targetCtx.lineTo(obj.points[i].x, obj.points[i].y);
-      }
-      targetCtx.stroke();
-    } else if (obj.tool === "line") {
-      targetCtx.beginPath();
-      targetCtx.moveTo(obj.x1, obj.y1);
-      targetCtx.lineTo(obj.x2, obj.y2);
-      targetCtx.stroke();
-    } else if (obj.tool === "angle") {
-      targetCtx.beginPath();
-      targetCtx.moveTo(obj.x2, obj.y2);
-      targetCtx.lineTo(obj.x1, obj.y1);
-      targetCtx.moveTo(obj.x1, obj.y1);
-      targetCtx.lineTo(obj.x3, obj.y3);
-      targetCtx.stroke();
-      drawArrowHead(targetCtx, obj.x1, obj.y1, obj.x2, obj.y2, strokeW);
-      drawArrowHead(targetCtx, obj.x1, obj.y1, obj.x3, obj.y3, strokeW);
-      const a1 = Math.atan2(obj.y2 - obj.y1, obj.x2 - obj.x1);
-      const a2 = Math.atan2(obj.y3 - obj.y1, obj.x3 - obj.x1);
-      targetCtx.beginPath();
-      targetCtx.arc(obj.x1, obj.y1, 32 / zoom, a1, a2);
-      targetCtx.stroke();
-    } else if (obj.tool === "rect") {
-      targetCtx.strokeRect(obj.x1, obj.y1, obj.x2 - obj.x1, obj.y2 - obj.y1);
-    } else if (obj.tool === "circle") {
-      const r = Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1);
-      targetCtx.beginPath();
-      targetCtx.arc(obj.x1, obj.y1, r, 0, Math.PI * 2);
-      targetCtx.stroke();
-    } else if (obj.tool === "coord") {
-      const cx = obj.x1, cy = obj.y1, span = 180;
-      targetCtx.beginPath();
-      targetCtx.moveTo(cx - span, cy); targetCtx.lineTo(cx + span, cy);
-      targetCtx.moveTo(cx, cy - span); targetCtx.lineTo(cx, cy + span);
-      targetCtx.stroke();
-      drawArrowHead(targetCtx, cx - span, cy, cx + span, cy, strokeW);
-      drawArrowHead(targetCtx, cx, cy + span, cx, cy - span, strokeW);
-      targetCtx.fillStyle = "rgba(148,163,184,0.65)";
-      for (let i = -5; i <= 5; i++) {
-        targetCtx.beginPath();
-        targetCtx.arc(cx + i * 30, cy, 2 / zoom, 0, Math.PI * 2);
-        targetCtx.arc(cx, cy + i * 30, 2 / zoom, 0, Math.PI * 2);
-        targetCtx.fill();
-      }
-    } else if (obj.tool === "numberline") {
-      const x1 = obj.x1, y = obj.y1, x2 = Math.max(obj.x2, x1 + 240);
-      targetCtx.beginPath();
-      targetCtx.moveTo(x1, y); targetCtx.lineTo(x2, y);
-      targetCtx.stroke();
-      drawArrowHead(targetCtx, x1, y, x2, y, strokeW);
-      for (let i = 0; i <= 10; i++) {
-        const tx = x1 + ((x2 - x1) * i) / 10;
-        targetCtx.beginPath();
-        targetCtx.moveTo(tx, y - 8 / zoom);
-        targetCtx.lineTo(tx, y + 8 / zoom);
-        targetCtx.stroke();
-      }
-    }
-
-    if (isSelected) {
-      targetCtx.globalAlpha = 1;
-      targetCtx.setLineDash([6 / zoom, 4 / zoom]);
-      targetCtx.strokeStyle = "#38bdf8";
-      targetCtx.lineWidth = 1.5 / zoom;
-      const b = getObjectBounds(obj);
-      targetCtx.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12);
-    }
-    targetCtx.restore();
-  }
-
-  function getObjectBounds(obj) {
-    if (obj.points && obj.points.length) {
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      for (const p of obj.points) {
-        if (p.x < minX) minX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y > maxY) maxY = p.y;
-      }
-      return { x: minX, y: minY, w: Math.max(10, maxX - minX), h: Math.max(10, maxY - minY) };
-    }
-    const x1 = obj.x1 ?? 0, y1 = obj.y1 ?? 0, x2 = obj.x2 ?? x1 + 80, y2 = obj.y2 ?? y1 + 80;
-    return { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.max(20, Math.abs(x2 - x1)), h: Math.max(20, Math.abs(y2 - y1)) };
-  }
-
-  function render() {
-    const rect = stage.getBoundingClientRect();
-    const page = currentPage();
-    ctx.save();
-    ctx.clearRect(0, 0, rect.width, rect.height);
-    ctx.translate(state.offsetX, state.offsetY);
-    ctx.scale(state.scale, state.scale);
-
-    drawBackground(ctx, page, 1280, 800, state.scale);
-    page.objects.forEach((obj, idx) => drawObject(ctx, obj, state.scale, idx === state.selectedIndex));
-    if (state.activeStroke) drawObject(ctx, state.activeStroke, state.scale, false);
-
-    // 2s hold + FIFO fade laser
-    const now = performance.now();
-    state.laserStrokes = state.laserStrokes.filter((stroke) => {
-      if (!stroke.finished) return true;
-      const elapsed = now - stroke.finishedAt;
-      if (elapsed < 2000) return true;
-      const fadeProgress = (elapsed - 2000) / 800;
-      const removeCount = Math.floor(stroke.points.length * fadeProgress);
-      if (removeCount > 0) stroke.points.splice(0, removeCount);
-      return stroke.points.length > 1;
-    });
-
-    for (const ls of state.laserStrokes) {
-      if (ls.points.length < 2) continue;
-      ctx.save();
-      ctx.strokeStyle = "#ef4444";
-      ctx.shadowColor = "#f87171";
-      ctx.shadowBlur = 12;
-      ctx.lineWidth = ls.size / state.scale;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(ls.points[0].x, ls.points[0].y);
-      for (let i = 1; i < ls.points.length; i++) ctx.lineTo(ls.points[i].x, ls.points[i].y);
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
-  function renderThumbnails() {
-    const list = document.getElementById("page-list");
-    list.innerHTML = "";
-    state.pages.forEach((p, idx) => {
-      const div = document.createElement("div");
-      div.className = "page-thumb" + (idx === state.activePageIndex ? " active" : "");
-      div.textContent = `Sayfa ${idx + 1}`;
-      div.onclick = () => {
-        state.activePageIndex = idx;
-        state.selectedIndex = null;
-        renderThumbnails();
-        render();
-      };
-      list.appendChild(div);
-    });
-  }
-
-  // Pointer & two-finger pan/pinch
-  stage.addEventListener("pointerdown", (e) => {
-    stage.setPointerCapture(e.pointerId);
-    const rect = stage.getBoundingClientRect();
-    state.pointers.set(e.pointerId, { x: e.clientX - rect.left, y: e.clientY - rect.top });
-
-    if (state.pointers.size === 2) {
-      state.activeStroke = null;
-      const pts = [...state.pointers.values()];
-      const midX = (pts[0].x + pts[1].x) / 2;
-      const midY = (pts[0].y + pts[1].y) / 2;
-      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
-      state.gesture = { midX, midY, dist, scale: state.scale, offsetX: state.offsetX, offsetY: state.offsetY };
-      return;
-    }
-
-    const pt = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
-    const page = currentPage();
-    const size = state.sizes[state.tool] || 4;
-
-    if (state.tool === "select") {
-      state.selectedIndex = null;
-      for (let i = page.objects.length - 1; i >= 0; i--) {
-        const b = getObjectBounds(page.objects[i]);
-        if (pt.x >= b.x - 10 && pt.x <= b.x + b.w + 10 && pt.y >= b.y - 10 && pt.y <= b.y + b.h + 10) {
-          state.selectedIndex = i;
-          state.dragOffset = { x: pt.x - b.x, y: pt.y - b.y, obj: page.objects[i] };
-          break;
+        laserCtx.globalAlpha=alphaOf(pts[0]);
+        laserCtx.beginPath(); laserCtx.arc(pts[0].x,pts[0].y,8,0,Math.PI*2); laserCtx.fill();
+        laserCtx.globalCompositeOperation="destination-out";
+        laserCtx.globalAlpha=1;
+        laserCtx.lineWidth=9;
+        for(let i=1;i<pts.length;i++){
+          laserCtx.beginPath(); laserCtx.moveTo(pts[i-1].x,pts[i-1].y); laserCtx.lineTo(pts[i].x,pts[i].y); laserCtx.stroke();
         }
+        laserCtx.beginPath(); laserCtx.arc(pts[0].x,pts[0].y,4.5,0,Math.PI*2); laserCtx.fill();
+      } else {
+        laserCtx.lineWidth=14;
+        for(let i=1;i<pts.length;i++){
+          laserCtx.globalAlpha=alphaOf(pts[i]);
+          laserCtx.beginPath(); laserCtx.moveTo(pts[i-1].x,pts[i-1].y); laserCtx.lineTo(pts[i].x,pts[i].y); laserCtx.stroke();
+        }
+        laserCtx.globalAlpha=alphaOf(pts[0]);
+        laserCtx.beginPath(); laserCtx.arc(pts[0].x,pts[0].y,7,0,Math.PI*2); laserCtx.fill();
       }
-      render();
-      return;
+      laserCtx.restore();
+      g.drawImage(laserCanvas,0,0);
     }
-
-    if (state.tool === "laser") {
-      state.laserStrokes.push({ points: [pt], size, finished: false, finishedAt: 0 });
-      render();
-      return;
-    }
-
-    if (state.tool === "pen" || state.tool === "highlighter" || state.tool === "eraser") {
-      state.activeStroke = { tool: state.tool, color: state.color, size, points: [pt] };
-    } else if (state.tool === "angle") {
-      state.activeStroke = {
-        tool: "angle", color: state.color, size,
-        x1: pt.x, y1: pt.y,
-        x2: pt.x + 120, y2: pt.y,
-        x3: pt.x + 85, y3: pt.y - 85
-      };
-    } else {
-      state.activeStroke = { tool: state.tool, color: state.color, size, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
-    }
-    render();
-  });
-
-  stage.addEventListener("pointermove", (e) => {
-    if (!state.pointers.has(e.pointerId)) return;
-    const rect = stage.getBoundingClientRect();
-    state.pointers.set(e.pointerId, { x: e.clientX - rect.left, y: e.clientY - rect.top });
-
-    if (state.pointers.size === 2 && state.gesture) {
-      const pts = [...state.pointers.values()];
-      const midX = (pts[0].x + pts[1].x) / 2;
-      const midY = (pts[0].y + pts[1].y) / 2;
-      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
-      const newScale = Math.min(5, Math.max(0.35, state.gesture.scale * (dist / state.gesture.dist)));
-      const worldMidX = (state.gesture.midX - state.gesture.offsetX) / state.gesture.scale;
-      const worldMidY = (state.gesture.midY - state.gesture.offsetY) / state.gesture.scale;
-      state.scale = newScale;
-      state.offsetX = midX - worldMidX * newScale;
-      state.offsetY = midY - worldMidY * newScale;
-      render();
-      return;
-    }
-
-    const pt = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
-    if (state.tool === "select" && state.dragOffset) {
-      const obj = state.dragOffset.obj;
-      const b = getObjectBounds(obj);
-      const dx = (pt.x - state.dragOffset.x) - b.x;
-      const dy = (pt.y - state.dragOffset.y) - b.y;
-      if (obj.points) obj.points.forEach((p) => { p.x += dx; p.y += dy; });
-      if ("x1" in obj) { obj.x1 += dx; obj.y1 += dy; }
-      if ("x2" in obj) { obj.x2 += dx; obj.y2 += dy; }
-      if ("x3" in obj) { obj.x3 += dx; obj.y3 += dy; }
-      render();
-      return;
-    }
-
-    if (state.tool === "laser" && state.laserStrokes.length) {
-      const ls = state.laserStrokes[state.laserStrokes.length - 1];
-      if (!ls.finished) {
-        ls.points.push(pt);
-        render();
-      }
-      return;
-    }
-
-    if (!state.activeStroke) return;
-    if (state.activeStroke.points) {
-      state.activeStroke.points.push(pt);
-    } else {
-      state.activeStroke.x2 = pt.x;
-      state.activeStroke.y2 = pt.y;
-    }
-    render();
-  });
-
-  function finishPointer(e) {
-    state.pointers.delete(e.pointerId);
-    if (state.pointers.size < 2) state.gesture = null;
-    state.dragOffset = null;
-
-    if (state.tool === "laser" && state.laserStrokes.length) {
-      const ls = state.laserStrokes[state.laserStrokes.length - 1];
-      if (!ls.finished) {
-        ls.finished = true;
-        ls.finishedAt = performance.now();
-      }
-    }
-
-    if (state.activeStroke) {
-      currentPage().objects.push(state.activeStroke);
-      state.activeStroke = null;
-      render();
-    }
+  } else if(state.laserFollowPos && state.tool==="laser"){
+    // "follow" — a hollow ring (çember) tracks the pen live and leaves no trail
+    g.save();
+    g.strokeStyle="#ef4458"; g.lineWidth=4;
+    g.beginPath(); g.arc(state.laserFollowPos.x, state.laserFollowPos.y, 16, 0, Math.PI*2); g.stroke();
+    g.restore();
   }
-  stage.addEventListener("pointerup", finishPointer);
-  stage.addEventListener("pointercancel", finishPointer);
 
-  // Toolbar controls
-  document.querySelectorAll("button[data-tool]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("button[data-tool]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      state.tool = btn.dataset.tool;
-      const slider = document.getElementById("size-slider");
-      const label = document.getElementById("size-label");
-      const val = state.sizes[state.tool] || 4;
-      slider.value = val;
-      label.textContent = `${val}px`;
+  // selection outlines
+  state.selection.forEach(idx=>{
+    const o = curPage().objects[idx]; if(!o) return;
+    const b = getObjectBounds(o);
+    g.save(); g.strokeStyle="#6d6bf8"; g.lineWidth=1.5; g.setLineDash([6,4]);
+    g.strokeRect(b.x,b.y,b.w,b.h);
+    g.setLineDash([]);
+    g.fillStyle="#6d6bf8";
+    [[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]].forEach(([hx,hy])=>{
+      g.fillRect(hx-5,hy-5,10,10);
     });
+    g.restore();
   });
-
-  document.getElementById("color-picker").addEventListener("input", (e) => { state.color = e.target.value; });
-  document.getElementById("size-slider").addEventListener("input", (e) => {
-    const v = Number(e.target.value);
-    state.sizes[state.tool] = v;
-    document.getElementById("size-label").textContent = `${v}px`;
-  });
-  document.getElementById("bg-select").addEventListener("change", (e) => {
-    currentPage().bg = e.target.value;
-    render();
-  });
-  document.getElementById("btn-undo").addEventListener("click", () => {
-    currentPage().objects.pop();
-    render();
-  });
-  document.getElementById("btn-clear").addEventListener("click", () => {
-    currentPage().objects = [];
-    state.selectedIndex = null;
-    render();
-  });
-  document.getElementById("btn-reset-view").addEventListener("click", () => {
-    state.scale = 1;
-    state.offsetX = 0;
-    state.offsetY = 0;
-    render();
-  });
-  document.getElementById("btn-add-page").addEventListener("click", () => {
-    state.pages.push({ id: state.pages.length + 1, bg: currentPage().bg, objects: [], bgImage: null });
-    state.activePageIndex = state.pages.length - 1;
-    renderThumbnails();
-    render();
-  });
-
-  // PDF/Image import
-  const fileInput = document.getElementById("file-input");
-  document.getElementById("btn-import-pdf").addEventListener("click", () => fileInput.click());
-  fileInput.addEventListener("change", async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.type === "application/pdf" && window.pdfjsLib) {
-      const buf = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-      for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i);
-        const vp = page.getViewport({ scale: 1.5 });
-        const off = document.createElement("canvas");
-        off.width = vp.width;
-        off.height = vp.height;
-        await page.render({ canvasContext: off.getContext("2d"), viewport: vp }).promise;
-        const img = new Image();
-        img.src = off.toDataURL("image/png");
-        await new Promise((r) => { img.onload = r; });
-        const target = i === 1 && currentPage().objects.length === 0 && !currentPage().bgImage
-          ? currentPage()
-          : state.pages.push({ id: state.pages.length + 1, bg: "white", objects: [], bgImage: null }) && currentPage();
-        target.bgImage = img;
-      }
-      renderThumbnails();
-      render();
-      showToast(`${pdf.numPages} PDF sayfası yüklendi.`);
-    } else {
-      const img = new Image();
-      img.src = URL.createObjectURL(file);
-      img.onload = () => {
-        currentPage().bgImage = img;
-        render();
-        showToast("Görsel tahtaya eklendi.");
-      };
-    }
-    fileInput.value = "";
-  });
-
-  // PDF export modal
-  const pdfModal = document.getElementById("pdf-modal");
-  function openPdfModal() {
-    document.getElementById("pdf-total-info").textContent = `Toplam sayfa: ${state.pages.length}`;
-    pdfModal.classList.add("open");
-  }
-  document.getElementById("btn-pdf-modal").addEventListener("click", openPdfModal);
-  document.getElementById("btn-sidebar-pdf").addEventListener("click", openPdfModal);
-  document.getElementById("btn-pdf-cancel").addEventListener("click", () => pdfModal.classList.remove("open"));
-
-  function parsePageIndices(rangeStr, total) {
-    const clean = (rangeStr || "").trim();
-    if (!clean) return Array.from({ length: total }, (_, i) => i);
-    const set = new Set();
-    for (const part of clean.split(",")) {
-      const m = part.trim().match(/^(\d+)\s*-\s*(\d+)$/);
-      if (m) {
-        const a = Math.max(1, Number(m[1]));
-        const b = Math.min(total, Number(m[2]));
-        for (let i = a; i <= b; i++) set.add(i - 1);
-      } else if (/^\d+$/.test(part.trim())) {
-        const n = Number(part.trim());
-        if (n >= 1 && n <= total) set.add(n - 1);
-      }
-    }
-    return set.size ? [...set].sort((a, b) => a - b) : Array.from({ length: total }, (_, i) => i);
+  if(state.marquee){
+    g.save(); g.strokeStyle="#6d6bf8"; g.fillStyle="rgba(109,107,248,.12)"; g.lineWidth=1.2;
+    const m=state.marquee;
+    const x=Math.min(m.x1,m.x2),y=Math.min(m.y1,m.y2),w=Math.abs(m.x2-m.x1),h=Math.abs(m.y2-m.y1);
+    g.fillRect(x,y,w,h); g.strokeRect(x,y,w,h);
+    g.restore();
   }
 
-  document.getElementById("btn-pdf-confirm").addEventListener("click", async () => {
-    const { jsPDF } = window.jspdf || {};
-    if (!jsPDF) return showToast("jsPDF yüklenemedi.");
-    const rawName = (document.getElementById("pdf-filename").value || "mg-matematik-tahta-ders.pdf").trim();
-    const filename = rawName.toLowerCase().endsWith(".pdf") ? rawName : `${rawName}.pdf`;
-    const indices = parsePageIndices(document.getElementById("pdf-range").value, state.pages.length);
-    const mode = document.querySelector('input[name="pdf-mode"]:checked')?.value || "preview";
-
-    const doc = new jsPDF({ orientation: "landscape", unit: "px", format: [1280, 800] });
-    for (let i = 0; i < indices.length; i++) {
-      if (i > 0) doc.addPage([1280, 800], "landscape");
-      const page = state.pages[indices[i]];
-      const off = document.createElement("canvas");
-      off.width = 1280;
-      off.height = 800;
-      const octx = off.getContext("2d");
-      drawBackground(octx, page, 1280, 800, 1);
-      page.objects.forEach((obj) => drawObject(octx, obj, 1, false));
-      doc.addImage(off.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 1280, 800);
-    }
-
-    const blob = doc.output("blob");
-    const blobUrl = URL.createObjectURL(blob);
-    pdfModal.classList.remove("open");
-
-    if (mode === "preview") {
-      document.getElementById("pdf-preview-frame").src = blobUrl;
-      document.getElementById("pdf-open-tab").href = blobUrl;
-      document.getElementById("pdf-preview-modal").classList.add("open");
-      return;
-    }
-
-    if (mode === "share" && navigator.share) {
-      try {
-        const file = new File([blob], filename, { type: "application/pdf" });
-        await navigator.share({ files: [file], title: filename });
-        showToast(`${filename} paylaşıldı.`);
-        return;
-      } catch (_) {}
-    }
-
-    if (mode === "picker" && window.showSaveFilePicker) {
-      try {
-        const handle = await window.showSaveFilePicker({
-          suggestedName: filename,
-          types: [{ description: "PDF Dosyası", accept: { "application/pdf": [".pdf"] } }]
-        });
-        const writable = await handle.createWritable();
-        await writable.write(blob);
-        await writable.close();
-        showToast(`${filename} seçilen konuma kaydedildi.`);
-        return;
-      } catch (err) {
-        if (err && err.name === "AbortError") return;
-      }
-    }
-
-    const a = document.createElement("a");
-    a.href = blobUrl;
-    a.download = filename;
-    a.click();
-    showToast(`${filename} indirildi (İndirilenler).`, blobUrl);
-  });
-
-  document.getElementById("btn-close-preview").addEventListener("click", () => {
-    document.getElementById("pdf-preview-modal").classList.remove("open");
-  });
-
-  // Laser animation loop
-  setInterval(() => {
-    if (state.laserStrokes.length) render();
-  }, 50);
-
-  window.addEventListener("resize", resizeCanvas);
+  if(state.laserStrokes.length>0 && !needsLoop){
+    needsLoop=true;
+    requestAnimationFrame(loop);
+  }
+}
+function loop(){
+  render();
+  if(state.laserStrokes.length>0){ requestAnimationFrame(loop); }
+  else needsLoop=false;
+}
+function renderAll(){
+  render();
   renderThumbnails();
-  resizeCanvas();
+  updatePageIndicator();
+  syncMediaEls();
+}
 
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("sw.js").catch(() => {});
+/* ---------------- Pages / sidebar ---------------- */
+function renderThumbnails(){
+  const list = $("#page-list");
+  list.innerHTML = "";
+  state.pages.forEach((p, i)=>{
+    const wrap = document.createElement("div");
+    wrap.className = "page-thumb-wrap";
+    const th = document.createElement("div");
+    th.className = "page-thumb" + (i===state.pageIndex? " active":"");
+    const c = document.createElement("canvas");
+    c.width=160; c.height=100;
+    const tg = c.getContext("2d");
+    tg.save(); tg.scale(160/PAGE_W,100/PAGE_H);
+    drawBackground(tg,p.background);
+    p.objects.forEach(o=>drawObject(tg,o));
+    tg.restore();
+    th.appendChild(c);
+    th.onclick = ()=>{ state.pageIndex=i; clearSelection(); renderAll(); };
+    const num = document.createElement("div");
+    num.className="page-num"; num.textContent=i+1;
+    wrap.appendChild(th); wrap.appendChild(num);
+    list.appendChild(wrap);
+  });
+  $("#page-count").textContent = state.pages.length+" sayfa";
+}
+function updatePageIndicator(){
+  $("#page-indicator").textContent = `Sayfa ${state.pageIndex+1} / ${state.pages.length}`;
+}
+$("#btn-addpage").onclick = ()=>{
+  state.pages.splice(state.pageIndex+1,0,newPage());
+  state.pageIndex++;
+  clearSelection(); renderAll(); markDirty();
+};
+$("#btn-delpage").onclick = ()=>{
+  if(state.pages.length<=1){ showToast("Son sayfa silinemez"); return; }
+  state.pages.splice(state.pageIndex,1);
+  state.pageIndex = Math.max(0,state.pageIndex-1);
+  clearSelection(); renderAll(); markDirty();
+};
+$("#btn-collapse-sidebar").onclick = ()=>{ $("#sidebar").classList.add("collapsed"); $("#btn-expand-sidebar").classList.remove("hidden"); };
+$("#btn-expand-sidebar").onclick = ()=>{ $("#sidebar").classList.remove("collapsed"); $("#btn-expand-sidebar").classList.add("hidden"); };
+
+/* ---------------- Toolbar interactions ---------------- */
+$$(".swatch").forEach(sw=>{
+  sw.onclick = ()=>{
+    $$(".swatch").forEach(s=>s.classList.remove("selected"));
+    sw.classList.add("selected");
+    state.color = sw.dataset.color;
+    $(".tb-group .swatch:first-child").style.background = state.color;
+  };
+});
+function setSize(v){
+  v = Math.max(1, Math.min(40, parseInt(v,10)||1));
+  state.size = v;
+  if(state.tool==="pen"){ state.penSizes[state.penStyle] = v; }
+  const dotPx = Math.max(3, Math.min(22, v));
+  $("#size-btn-dot").style.width = dotPx+"px";
+  $("#size-btn-dot").style.height = dotPx+"px";
+  $("#size-btn-label").textContent = v;
+  $("#size-pop-val").textContent = v;
+  $("#size-slider").value = v;
+  $$(".size-num-btn").forEach(x=> x.classList.toggle("active", parseInt(x.dataset.size,10)===v));
+}
+$("#size-btn").onclick = (e)=>{
+  e.stopPropagation();
+  const pop = $("#size-popover");
+  const willOpen = (pop.style.display==="none"||!pop.style.display);
+  if(willOpen){
+    const r = $("#size-btn").getBoundingClientRect();
+    pop.style.top = (r.bottom+6)+"px";
+    pop.style.left = r.left+"px";
+  }
+  pop.style.display = willOpen ? "block" : "none";
+};
+$("#size-popover").onclick = (e)=> e.stopPropagation();
+document.addEventListener("click", ()=>{ $("#size-popover").style.display="none"; });
+$("#size-slider").addEventListener("input", (e)=> setSize(e.target.value));
+$$(".size-num-btn").forEach(b=>{
+  b.onclick = ()=> setSize(b.dataset.size);
+});
+setSize(state.size);
+function setPenStyle(st){
+  state.penStyle = st;
+  state.tool = "pen"; clearSelection(); syncToolUI();
+  $("#pentype-popover").style.display="none";
+  setSize(state.penSizes[st] || state.size);
+}
+$("#pentype-btn").onclick = (e)=>{
+  e.stopPropagation();
+  const pop = $("#pentype-popover");
+  const willOpen = (pop.style.display==="none"||!pop.style.display);
+  if(willOpen){
+    const r = $("#pentype-btn").getBoundingClientRect();
+    pop.style.top = (r.bottom+6)+"px";
+    pop.style.left = r.left+"px";
+  }
+  pop.style.display = willOpen ? "block" : "none";
+};
+$("#pentype-popover").onclick = (e)=> e.stopPropagation();
+document.addEventListener("click", ()=>{ $("#pentype-popover").style.display="none"; $("#laserstyle-popover").style.display="none"; });
+$$("[data-pentype]").forEach(b=>{ b.onclick = ()=> setPenStyle(b.dataset.pentype); });
+function setLaserStyle(st){
+  state.laserStyle = st;
+  state.tool = "laser"; state.laserFollowPos=null; clearSelection(); syncToolUI();
+  $("#laserstyle-popover").style.display="none";
+}
+$("#laserstyle-btn").onclick = (e)=>{
+  e.stopPropagation();
+  const pop = $("#laserstyle-popover");
+  const willOpen = (pop.style.display==="none"||!pop.style.display);
+  if(willOpen){
+    const r = $("#laserstyle-btn").getBoundingClientRect();
+    pop.style.top = (r.bottom+6)+"px";
+    pop.style.left = r.left+"px";
+  }
+  pop.style.display = willOpen ? "block" : "none";
+};
+$("#laserstyle-popover").onclick = (e)=> e.stopPropagation();
+$$("[data-laserstyle]").forEach(b=>{ b.onclick = ()=> setLaserStyle(b.dataset.laserstyle); });
+$$("[data-tool]").forEach(b=>{
+  b.onclick = ()=>{
+    state.tool = b.dataset.tool;
+    clearSelection();
+    syncToolUI();
+    if(state.tool==="text"){ openTextModal(); }
+  };
+});
+$("#btn-undo").onclick = undo;
+$("#btn-redo").onclick = redo;
+$("#btn-delete").onclick = ()=>{
+  if(state.selection.length){
+    pushHistory();
+    const idxs = [...state.selection].sort((a,b)=>b-a);
+    idxs.forEach(i=>curPage().objects.splice(i,1));
+    clearSelection(); renderAll();
+  } else {
+    askConfirm("Sayfayı Temizle","Sayfadaki tüm çizimler silinsin mi?", ()=>{
+      pushHistory();
+      curPage().objects = [];
+      renderAll();
     });
   }
+};
+$("#btn-copy").onclick = ()=> copySelection();
+$("#btn-paste").onclick = ()=> pasteClipboard();
+$("#btn-dup").onclick = ()=> duplicateSelection();
+$("#btn-forward").onclick = ()=> reorderSelection("forward");
+$("#btn-backward").onclick = ()=> reorderSelection("backward");
+
+$("#btn-fullscreen").onclick = ()=>{
+  if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen();
+};
+$("#btn-image").onclick = ()=> $("#mediafileinput").click();
+
+$("#zoom-in").onclick = ()=>{ state.scale=Math.min(3,state.scale+0.1); applyTransform(); };
+$("#zoom-out").onclick = ()=>{ state.scale=Math.max(0.2,state.scale-0.1); applyTransform(); };
+$("#zoom-fit").onclick = fitToScreen;
+
+/* ---------------- Selection helpers ---------------- */
+function clearSelection(){ state.selection=[]; }
+function hitTest(x,y){
+  const objs = curPage().objects;
+  for(let i=objs.length-1;i>=0;i--){
+    const b = getObjectBounds(objs[i]);
+    if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h) return i;
+  }
+  return -1;
+}
+function copySelection(){
+  if(!state.selection.length){ showToast("Önce bir nesne seç"); return; }
+  state.clipboard = state.selection.map(i=> JSON.parse(JSON.stringify(curPage().objects[i])));
+  showToast("Kopyalandı");
+}
+function pasteClipboard(){
+  if(!state.clipboard){ showToast("Pano boş"); return; }
+  pushHistory();
+  const newSel=[];
+  state.clipboard.forEach(o=>{
+    const clone = JSON.parse(JSON.stringify(o));
+    moveObjectBy(clone, 24, 24);
+    curPage().objects.push(clone);
+    newSel.push(curPage().objects.length-1);
+  });
+  state.selection = newSel;
+  renderAll();
+}
+function duplicateSelection(){
+  if(!state.selection.length){ showToast("Önce bir nesne seç"); return; }
+  pushHistory();
+  const newSel=[];
+  state.selection.forEach(i=>{
+    const clone = JSON.parse(JSON.stringify(curPage().objects[i]));
+    moveObjectBy(clone, 18, 18);
+    curPage().objects.push(clone);
+    newSel.push(curPage().objects.length-1);
+  });
+  state.selection = newSel;
+  renderAll();
+}
+function reorderSelection(mode){
+  if(!state.selection.length){ showToast("Önce bir nesne seç"); return; }
+  pushHistory();
+  const objs = curPage().objects;
+  const sel = [...state.selection].sort((a,b)=>a-b);
+  if(mode==="front"){
+    const picked = sel.map(i=>objs[i]);
+    for(let i=sel.length-1;i>=0;i--) objs.splice(sel[i],1);
+    objs.push(...picked);
+    state.selection = picked.map((_,i)=>objs.length-picked.length+i);
+  } else if(mode==="back"){
+    const picked = sel.map(i=>objs[i]);
+    for(let i=sel.length-1;i>=0;i--) objs.splice(sel[i],1);
+    objs.unshift(...picked);
+    state.selection = picked.map((_,i)=>i);
+  } else if(mode==="forward"){
+    for(let k=sel.length-1;k>=0;k--){
+      const i=sel[k]; if(i<objs.length-1){ [objs[i],objs[i+1]]=[objs[i+1],objs[i]]; }
+    }
+  } else if(mode==="backward"){
+    for(let k=0;k<sel.length;k++){
+      const i=sel[k]; if(i>0){ [objs[i],objs[i-1]]=[objs[i-1],objs[i]]; }
+    }
+  }
+  renderAll();
+}
+function alignSelection(mode){
+  if(state.selection.length<2){ showToast("Hizalamak için en az 2 nesne seç"); return; }
+  pushHistory();
+  const objs = curPage().objects;
+  const boxes = state.selection.map(i=>({i,b:getObjectBounds(objs[i])}));
+  const minX=Math.min(...boxes.map(x=>x.b.x)), maxX=Math.max(...boxes.map(x=>x.b.x+x.b.w));
+  const minY=Math.min(...boxes.map(x=>x.b.y)), maxY=Math.max(...boxes.map(x=>x.b.y+x.b.h));
+  const cx=(minX+maxX)/2, cy=(minY+maxY)/2;
+  boxes.forEach(({i,b})=>{
+    let dx=0,dy=0;
+    if(mode==="align-left") dx=minX-b.x;
+    if(mode==="align-right") dx=(maxX)-(b.x+b.w);
+    if(mode==="align-hcenter") dx=cx-(b.x+b.w/2);
+    if(mode==="align-top") dy=minY-b.y;
+    if(mode==="align-bottom") dy=maxY-(b.y+b.h);
+    if(mode==="align-vcenter") dy=cy-(b.y+b.h/2);
+    moveObjectBy(objs[i],dx,dy);
+  });
+  renderAll();
+}
+
+/* ---------------- Pointer handling on canvas ---------------- */
+function toCanvasXY(clientX, clientY){
+  const rect = stage.getBoundingClientRect();
+  return { x: (clientX-rect.left)/state.scale, y: (clientY-rect.top)/state.scale };
+}
+
+canvas.addEventListener("pointerdown", onPointerDown);
+canvas.addEventListener("pointermove", onPointerMove);
+window.addEventListener("pointerup", onPointerUp);
+window.addEventListener("pointercancel", onPointerUp);
+
+function onPointerDown(e){
+  if(state.penOnly && e.pointerType==="touch") return;
+  canvas.setPointerCapture(e.pointerId);
+  const p = toCanvasXY(e.clientX,e.clientY);
+  state.pointers.set(e.pointerId, p);
+  state.rawPointers.set(e.pointerId, {x:e.clientX,y:e.clientY});
+
+  if(state.pointers.size===2){
+    startGesture();
+    return;
+  }
+
+  const tool = state.tool;
+  if(tool==="hand"){
+    state.dragMode="pan";
+    state.panStart={x:e.clientX,y:e.clientY,ox:state.offsetX,oy:state.offsetY};
+    return;
+  }
+  if(tool==="select" || tool==="lasso"){
+    const idx = hitTest(p.x,p.y);
+    if(idx>=0){
+      if(!state.selection.includes(idx)){
+        state.selection = e.shiftKey ? [...state.selection, idx] : [idx];
+      } else if(e.shiftKey){
+        state.selection = state.selection.filter(i=>i!==idx);
+      }
+      state.dragMode="move"; state.dragStart=p;
+    } else {
+      if(!e.shiftKey) clearSelection();
+      state.dragMode="marquee";
+      state.marquee={x1:p.x,y1:p.y,x2:p.x,y2:p.y};
+    }
+    render();
+    return;
+  }
+
+  if(tool==="eraser"){
+    eraseAt(p); return;
+  }
+  if(tool==="laser"){
+    if(state.laserStyle==="follow"){ state.laserFollowPos=p; render(); return; }
+    state.laserStrokes.push({x:p.x,y:p.y,t:performance.now()});
+    render(); return;
+  }
+
+  if(tool==="pen"){
+    const style = state.penStyle||"ballpoint";
+    state.activeStroke = { type: style==="highlighter"?"highlighter":"path", color: state.color, size: state.size, points:[p], penStyle: style };
+  } else if(LINE_TOOL_DEFS[tool]){
+    const def = LINE_TOOL_DEFS[tool];
+    state.activeStroke = { type:"line", color:state.color, size:state.size, x1:p.x,y1:p.y,x2:p.x,y2:p.y, variant:def.variant, dashed:def.dashed };
+  } else if(tool==="angle"){
+    if(state.activeStroke && state.activeStroke.type==="angle" && state.activeStroke._stage===1){
+      state.activeStroke.x2=p.x; state.activeStroke.y2=p.y;
+    } else {
+      state.activeStroke = { type:"angle", color:state.color, size:state.size, x1:p.x,y1:p.y,cx:p.x,cy:p.y,x2:p.x,y2:p.y, _stage:0 };
+    }
+  } else if(tool==="rect"){
+    state.activeStroke = { type:"rect", color:state.color, size:state.size, x1:p.x,y1:p.y,x2:p.x,y2:p.y };
+  } else if(tool==="circle"){
+    state.activeStroke = { type:"circle", color:state.color, size:state.size, x1:p.x,y1:p.y,x2:p.x,y2:p.y };
+  } else if(tool==="shape2d-numberline"){
+    state.activeStroke = { type:"numberline", color:state.color, size:state.size, cx:p.x, cy:p.y, unit:NUMBERLINE_UNIT, half:8 };
+  } else if(tool==="shape2d-coord"){
+    state.activeStroke = { type:"coord", color:state.color, size:state.size, cx:p.x, cy:p.y, unit:NUMBERLINE_UNIT, halfX:7, halfY:5 };
+  } else if(tool.indexOf("shape2d-")===0){
+    const kind = tool.replace("shape2d-","");
+    state.activeStroke = { type:"poly2d", kind, color:state.color, size:state.size, cx:p.x, cy:p.y, scale:SHAPE_DEFAULT_SCALE.poly2d };
+  } else if(tool.indexOf("shape3d-")===0){
+    const kind = tool.replace("shape3d-","");
+    state.activeStroke = { type:"poly3d", kind, color:state.color, size:state.size, cx:p.x, cy:p.y, scale:SHAPE_DEFAULT_SCALE.poly3d };
+  }
+  render();
+}
+function onPointerMove(e){
+  if(!state.pointers.has(e.pointerId)) {
+    if(state.tool==="laser" && state.laserStyle==="follow"){
+      state.laserFollowPos = toCanvasXY(e.clientX,e.clientY);
+      render();
+    }
+    return;
+  }
+  const p = toCanvasXY(e.clientX,e.clientY);
+  state.pointers.set(e.pointerId,p);
+  state.rawPointers.set(e.pointerId, {x:e.clientX,y:e.clientY});
+
+  if(state.gesture){ updateGesture(); return; }
+
+  if(state.dragMode==="pan"){
+    state.offsetX = state.panStart.ox + (e.clientX-state.panStart.x);
+    state.offsetY = state.panStart.oy + (e.clientY-state.panStart.y);
+    applyTransform();
+    return;
+  }
+
+  if(state.dragMode==="marquee"){
+    state.marquee.x2=p.x; state.marquee.y2=p.y;
+    const x1=Math.min(state.marquee.x1,state.marquee.x2), x2=Math.max(state.marquee.x1,state.marquee.x2);
+    const y1=Math.min(state.marquee.y1,state.marquee.y2), y2=Math.max(state.marquee.y1,state.marquee.y2);
+    state.selection = curPage().objects.map((o,i)=>({o,i})).filter(({o})=>{
+      const b=getObjectBounds(o);
+      return !(b.x+b.w<x1 || b.x>x2 || b.y+b.h<y1 || b.y>y2);
+    }).map(({i})=>i);
+    render(); return;
+  }
+  if(state.dragMode==="move"){
+    const dx=p.x-state.dragStart.x, dy=p.y-state.dragStart.y;
+    state.selection.forEach(i=> moveObjectBy(curPage().objects[i],dx,dy));
+    state.dragStart=p;
+    render(); return;
+  }
+
+  if(state.tool==="laser" && e.buttons){
+    if(state.laserStyle==="follow"){ state.laserFollowPos=p; render(); return; }
+    state.laserStrokes.push({x:p.x,y:p.y,t:performance.now()});
+    render(); return;
+  }
+  if(state.tool==="eraser" && e.buttons){
+    eraseAt(p); return;
+  }
+
+  if(!state.activeStroke) return;
+  const o = state.activeStroke;
+  if(o.type==="path" || o.type==="highlighter"){ o.points.push(p); }
+  else if(o.type==="line" || o.type==="rect" || o.type==="circle"){ o.x2=p.x; o.y2=p.y; }
+  else if(o.type==="angle"){
+    if(o._stage===0){ o.cx=p.x; o.cy=p.y; }
+    else { o.x2=p.x; o.y2=p.y; }
+  }
+  else if(o.type==="poly2d" || o.type==="poly3d"){
+    o.scale = Math.max(16, Math.hypot(p.x-o.cx, p.y-o.cy));
+  }
+  else if(o.type==="numberline"){
+    const d = Math.hypot(p.x-o.cx, p.y-o.cy);
+    o.half = Math.max(4, Math.round(d/o.unit));
+  }
+  else if(o.type==="coord"){
+    const d = Math.hypot(p.x-o.cx, p.y-o.cy);
+    const hx = Math.max(4, Math.round(d/o.unit));
+    o.halfX = hx; o.halfY = Math.max(3, Math.round(hx*5/7));
+  }
+  render();
+}
+function onPointerUp(e){
+  state.pointers.delete(e.pointerId);
+  state.rawPointers.delete(e.pointerId);
+  if(state.pointers.size<2 && state.gesture){ state.gesture=null; }
+  if(state.pointers.size>0) return;
+
+  if(state.dragMode==="pan"){ state.dragMode=null; return; }
+
+  if(state.dragMode==="move" || state.dragMode==="marquee"){
+    if(state.dragMode==="move") pushHistoryLight();
+    state.dragMode=null; state.marquee=null;
+    render(); return;
+  }
+
+  if(state.activeStroke){
+    const o = state.activeStroke;
+    if(o.type==="angle" && o._stage===0){ o._stage=1; render(); return; }
+    if(maybeRecognizeShape(o)){ /* replaced in place */ }
+    pushHistory();
+    curPage().objects.push(o);
+    const newIdx = curPage().objects.length-1;
+    state.activeStroke=null;
+    if(o.type==="poly2d" || o.type==="poly3d" || o.type==="coord" || o.type==="numberline"){
+      // ready to move right away, without switching tools by hand first
+      state.tool="select"; state.selection=[newIdx]; syncToolUI();
+    }
+    renderAll();
+  }
+}
+let lightHistTimer=null;
+function pushHistoryLight(){ pushHistory(); }
+
+function eraseAt(p){
+  const objs = curPage().objects;
+  let changed=false;
+  for(let i=objs.length-1;i>=0;i--){
+    const b=getObjectBounds(objs[i]);
+    if(p.x>=b.x-6&&p.x<=b.x+b.w+6&&p.y>=b.y-6&&p.y<=b.y+b.h+6){
+      objs.splice(i,1); changed=true; break;
+    }
+  }
+  if(changed){ renderAll(); markDirty(); }
+}
+
+/* shape recognition: light heuristic cleanup when enabled */
+function maybeRecognizeShape(o){
+  if(!state.shapeRecognition || o.type!=="path" || o.points.length<8) return false;
+  const pts=o.points;
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  pts.forEach(p=>{minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y);});
+  const w=maxX-minX,h=maxY-minY;
+  const start=pts[0], end=pts[pts.length-1];
+  const closed = Math.hypot(end.x-start.x,end.y-start.y) < Math.max(w,h)*0.18;
+  if(!closed) return false;
+  // circle-ish test: compare distances from centroid
+  const cx=(minX+maxX)/2, cy=(minY+maxY)/2;
+  const rs = pts.map(p=>Math.hypot(p.x-cx,p.y-cy));
+  const avgR = rs.reduce((a,b)=>a+b,0)/rs.length;
+  const variance = rs.reduce((a,r)=>a+Math.abs(r-avgR),0)/rs.length;
+  if(variance < avgR*0.22){
+    Object.assign(o,{type:"circle",x1:cx,y1:cy,x2:cx+avgR,y2:cy});
+    delete o.points;
+    return true;
+  }
+  if(w>10 && h>10){
+    Object.assign(o,{type:"rect",x1:minX,y1:minY,x2:maxX,y2:maxY});
+    delete o.points;
+    return true;
+  }
+  return false;
+}
+
+/* pinch-zoom / two-finger pan */
+function startGesture(){
+  const raw = [...state.rawPointers.values()];
+  const rect = stageWrap.getBoundingClientRect();
+  const mid0 = {x:(raw[0].x+raw[1].x)/2, y:(raw[0].y+raw[1].y)/2};
+  state.gesture = {
+    d0: Math.hypot(raw[0].x-raw[1].x, raw[0].y-raw[1].y),
+    scale0: state.scale,
+    offset0: {x:state.offsetX,y:state.offsetY},
+    // canvas-space point currently under the two-finger midpoint — stays anchored under the fingers
+    anchor: {
+      x: (mid0.x-rect.left-state.offsetX)/state.scale,
+      y: (mid0.y-rect.top-state.offsetY)/state.scale
+    }
+  };
+  state.activeStroke=null;
+}
+function updateGesture(){
+  const raw = [...state.rawPointers.values()];
+  if(raw.length<2) return;
+  const rect = stageWrap.getBoundingClientRect();
+  const d = Math.hypot(raw[0].x-raw[1].x, raw[0].y-raw[1].y);
+  const ratio = d/state.gesture.d0;
+  const newScale = Math.max(0.2,Math.min(3,state.gesture.scale0*ratio));
+  const midNow = {x:(raw[0].x+raw[1].x)/2, y:(raw[0].y+raw[1].y)/2};
+  state.scale = newScale;
+  // re-anchor so the same canvas point stays under the fingers' current midpoint (pinch-zoom + two-finger pan together)
+  state.offsetX = (midNow.x-rect.left) - state.gesture.anchor.x*newScale;
+  state.offsetY = (midNow.y-rect.top) - state.gesture.anchor.y*newScale;
+  applyTransform(); render();
+}
+
+/* ---------------- Keyboard shortcuts ---------------- */
+window.addEventListener("keydown", (e)=>{
+  const mod = e.ctrlKey||e.metaKey;
+  if(mod && e.key.toLowerCase()==="z" && !e.shiftKey){ e.preventDefault(); undo(); }
+  else if(mod && (e.key.toLowerCase()==="y" || (e.shiftKey&&e.key.toLowerCase()==="z"))){ e.preventDefault(); redo(); }
+  else if(mod && e.key.toLowerCase()==="c"){ copySelection(); }
+  else if(mod && e.key.toLowerCase()==="v"){ pasteClipboard(); }
+  else if(mod && e.key.toLowerCase()==="d"){ e.preventDefault(); duplicateSelection(); }
+  else if(mod && e.key.toLowerCase()==="s"){ e.preventDefault(); saveLocal(); showToast("Kaydedildi"); }
+  else if(mod && e.key.toLowerCase()==="m"){ e.preventDefault(); $("#mediafileinput").click(); }
+  else if(mod && e.key.toLowerCase()==="o"){ e.preventDefault(); $("#jsonfileinput").click(); }
+  else if(mod && e.key.toLowerCase()==="n"){ e.preventDefault(); fileNew(); }
+  else if(e.key==="Delete" || e.key==="Backspace"){
+    if(document.activeElement && (document.activeElement.tagName==="INPUT"||document.activeElement.tagName==="TEXTAREA")) return;
+    if(state.selection.length){ $("#btn-delete").click(); }
+  } else if(e.key==="F5"){ e.preventDefault(); enterPresentMode(); }
+});
+
+/* ---------------- Menu bar behavior ---------------- */
+$$(".menu-item").forEach(mi=>{
+  const btn = mi.querySelector(".menu-btn");
+  const dd = mi.querySelector(".dropdown");
+  btn.onclick = (e)=>{
+    e.stopPropagation();
+    const wasOpen = dd.classList.contains("show");
+    closeAllMenus();
+    if(!wasOpen){
+      const r = mi.getBoundingClientRect();
+      dd.style.position = "fixed";
+      dd.style.top = r.bottom+"px";
+      dd.style.left = r.left+"px";
+      dd.classList.add("show"); btn.classList.add("open");
+    }
+  };
+});
+function closeAllMenus(){
+  $$(".dropdown").forEach(d=>d.classList.remove("show"));
+  $$(".menu-btn").forEach(b=>b.classList.remove("open"));
+}
+document.addEventListener("click", closeAllMenus);
+
+document.addEventListener("click", (e)=>{
+  const item = e.target.closest(".dd-item[data-act]");
+  if(!item) return;
+  handleMenuAction(item.dataset.act);
+});
+$$("[data-act='present-mode']").forEach(b=> b.addEventListener("click", enterPresentMode));
+
+function handleMenuAction(act){
+  switch(act){
+    case "file-new": fileNew(); break;
+    case "file-open": $("#jsonfileinput").click(); break;
+    case "file-save": saveLocal(); showToast("Kaydedildi"); break;
+    case "file-saveas": fileSaveAs(); break;
+    case "file-media": $("#mediafileinput").click(); break;
+    case "file-pdf-import": $("#fileinput").click(); break;
+    case "file-bg": $("#modal-bg").classList.add("show"); break;
+    case "file-pdf": openPdfExport(); break;
+
+    case "edit-undo": undo(); break;
+    case "edit-redo": redo(); break;
+    case "edit-cut": copySelection(); $("#btn-delete").click(); break;
+    case "edit-copy": copySelection(); break;
+    case "edit-paste": pasteClipboard(); break;
+    case "edit-dup": duplicateSelection(); break;
+    case "align-left": case "align-hcenter": case "align-right":
+    case "align-top": case "align-vcenter": case "align-bottom":
+      alignSelection(act); break;
+    case "z-front": reorderSelection("front"); break;
+    case "z-forward": reorderSelection("forward"); break;
+    case "z-backward": reorderSelection("backward"); break;
+    case "z-back": reorderSelection("back"); break;
+
+    case "tool-pen-settings": $("#modal-pen").classList.add("show"); break;
+    case "tool-theme": toggleTheme(); break;
+    case "toggle-shape-recog":
+      state.shapeRecognition=!state.shapeRecognition;
+      $("#chk-shape").textContent = state.shapeRecognition? "☑":"☐";
+      showToast(state.shapeRecognition? "Şekil tanıma açık":"Şekil tanıma kapalı");
+      break;
+    case "tool-camera": openCamera(); break;
+
+    case "open-curtain": toggleCurtain(); break;
+    case "open-spotlight": toggleSpotlight(); break;
+    case "open-timer": openFloatWin("timer"); break;
+    case "open-clock": openFloatWin("clock"); break;
+    case "open-dice": openFloatWin("dice"); break;
+    case "open-picker": openFloatWin("picker"); break;
+    case "measure-ruler": addMeasureTool("ruler"); break;
+    case "measure-setsquare": addMeasureTool("setsquare"); break;
+    case "measure-protractor": addMeasureTool("protractor"); break;
+    case "measure-compass": addMeasureTool("compass"); break;
+
+    case "draw-line-segment": activateDrawTool("line-segment","Doğru Parçası"); break;
+    case "draw-line-ray": activateDrawTool("line-ray","Işın"); break;
+    case "draw-line-inf": activateDrawTool("line-inf","Doğru"); break;
+    case "draw-line-segment-dash": activateDrawTool("line-segment-dash","Kesikli Doğru Parçası"); break;
+    case "draw-line-ray-dash": activateDrawTool("line-ray-dash","Kesikli Işın"); break;
+    case "draw-line-inf-dash": activateDrawTool("line-inf-dash","Kesikli Doğru"); break;
+    case "draw-rect": activateDrawTool("rect","Dikdörtgen"); break;
+    case "draw-circle": activateDrawTool("circle","Çember"); break;
+    case "draw-angle": activateDrawTool("angle","Açı"); break;
+
+    case "shape2d-square": case "shape2d-triangle": case "shape2d-righttriangle":
+    case "shape2d-equitriangle": case "shape2d-parallelogram": case "shape2d-rhombus":
+    case "shape2d-kite": case "shape2d-trapezoid": case "shape2d-pentagon": case "shape2d-hexagon":
+      activateDrawTool(act, POLY2D_NAMES[act.replace("shape2d-","")]); break;
+    case "shape2d-numberline": activateDrawTool(act,"Sayı Doğrusu"); break;
+    case "shape2d-coord": activateDrawTool(act,"Koordinat Sistemi"); break;
+
+    case "shape3d-cube": case "shape3d-cuboid": case "shape3d-sqprism": case "shape3d-triprism":
+    case "shape3d-sqpyramid": case "shape3d-rectpyramid": case "shape3d-tripyramid": case "shape3d-tetrahedron":
+    case "shape3d-cylinder": case "shape3d-cone": case "shape3d-sphere":
+    case "shape3d-conefrustum": case "shape3d-pyramidfrustum": case "shape3d-spherefrustum":
+      activateDrawTool(act, POLY3D_NAMES[act.replace("shape3d-","")]); break;
+  }
+}
+
+function syncToolUI(){
+  $$("[data-tool]").forEach(b=> b.classList.toggle("active", b.dataset.tool===state.tool));
+  $("#pentype-btn").classList.toggle("active", state.tool==="pen");
+  $("#laserstyle-btn").classList.toggle("active", state.tool==="laser");
+  if(state.tool!=="laser"){ state.laserFollowPos=null; render(); }
+}
+
+function fileNew(){
+  askConfirm("Yeni Sunum","Yeni sunum oluşturulsun mu? Kaydedilmemiş değişiklikler kaybolabilir.", ()=>{
+    state.pages=[newPage()]; state.pageIndex=0; state.history=[]; state.future=[];
+    clearSelection(); renderAll(); markDirty();
+  });
+}
+function fileSaveAs(){
+  const data = JSON.stringify({pages:state.pages,title:$("#doc-title").value});
+  const blob = new Blob([data],{type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url; a.download=($("#doc-title").value||"mg-tahta")+".mgtahta.json";
+  a.click();
+  showToast("Dosya indirildi (İndirilenler)");
+}
+$("#jsonfileinput").addEventListener("change",(e)=>{
+  const f=e.target.files[0]; if(!f) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      if(data.pages){ state.pages=data.pages; state.pageIndex=0; $("#doc-title").value=data.title||"Başlıksız"; clearSelection(); renderAll(); showToast("Dosya açıldı"); }
+    }catch(err){ showToast("Dosya okunamadı"); }
+  };
+  reader.readAsText(f);
+  e.target.value="";
+});
+
+/* media insert: images rasterize into canvas objects; video/audio become floating DOM elements */
+if(window.pdfjsLib){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+$("#fileinput").addEventListener("change", async (e)=>{
+  const files=[...e.target.files];
+  e.target.value="";
+  for(const f of files){
+    try{
+      if(f.type==="application/pdf"){
+        showToast("PDF yükleniyor...");
+        const buf = await f.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+        pushHistory();
+        for(let i=1;i<=pdf.numPages;i++){
+          const page = await pdf.getPage(i);
+          const baseVp = page.getViewport({scale:1});
+          const scale = Math.min(PAGE_W/baseVp.width, PAGE_H/baseVp.height)*2;
+          const vp = page.getViewport({scale});
+          const off = document.createElement("canvas");
+          off.width=Math.ceil(vp.width); off.height=Math.ceil(vp.height);
+          await page.render({canvasContext:off.getContext("2d"), viewport:vp}).promise;
+          const dataUrl = off.toDataURL("image/png");
+          const img = await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.src=dataUrl; });
+          const pg = { objects:[{type:"image",x:0,y:0,w:PAGE_W,h:PAGE_H,_img:img,_src:dataUrl}], background:"white" };
+          state.pages.splice(state.pageIndex+1,0,pg);
+          state.pageIndex++;
+        }
+        clearSelection(); renderAll(); markDirty();
+        showToast(pdf.numPages+" sayfalık PDF eklendi");
+      } else if(f.type.startsWith("image/")){
+        const img = await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.src=URL.createObjectURL(f); });
+        pushHistory();
+        const pg = { objects:[{type:"image",x:0,y:0,w:PAGE_W,h:PAGE_H,_img:img,_src:img.src}], background:"white" };
+        state.pages.splice(state.pageIndex+1,0,pg);
+        state.pageIndex++;
+        clearSelection(); renderAll(); markDirty();
+        showToast("Resim sayfası eklendi");
+      }
+    }catch(err){
+      showToast("Dosya eklenemedi: "+(err&&err.message?err.message:"bilinmeyen hata"));
+    }
+  }
+});
+$("#mediafileinput").addEventListener("change",(e)=>{
+  const files=[...e.target.files];
+  files.forEach(f=>{
+    if(f.type.startsWith("image/")){
+      const img=new Image();
+      img.onload=()=>{
+        pushHistory();
+        const maxW=480; const ratio=Math.min(1,maxW/img.width);
+        curPage().objects.push({type:"image",x:80,y:80,w:img.width*ratio,h:img.height*ratio,_img:img,_src:img.src});
+        renderAll();
+      };
+      img.src=URL.createObjectURL(f);
+    } else if(f.type.startsWith("video/") || f.type.startsWith("audio/")){
+      addMediaOverlay(f);
+    }
+  });
+  e.target.value="";
+});
+function addMediaOverlay(file){
+  const id="media_"+Date.now()+Math.random().toString(36).slice(2,6);
+  const el = document.createElement(file.type.startsWith("video/")?"video":"audio");
+  el.src = URL.createObjectURL(file);
+  el.controls=true;
+  el.style.position="absolute";
+  el.style.width = file.type.startsWith("video/")? "320px":"280px";
+  const rec = {id, el, x:120, y:120, w: file.type.startsWith("video/")?320:280, h:file.type.startsWith("video/")?190:40, page: state.pageIndex};
+  state.mediaEls.push(rec);
+  stage.appendChild(el);
+  makeDraggableMedia(rec);
+  syncMediaEls();
+  showToast((file.type.startsWith("video/")?"Video":"Ses") +" eklendi");
+}
+function makeDraggableMedia(rec){
+  let drag=null;
+  rec.el.addEventListener("pointerdown",(e)=>{
+    if(e.target.tagName!=="VIDEO" && e.target.tagName!=="AUDIO") return;
+    if(e.offsetY < 26){ // drag by top strip only when controls not hit; simplistic
+      drag={x:e.clientX,y:e.clientY,ox:rec.x,oy:rec.y};
+    }
+  });
+  window.addEventListener("pointermove",(e)=>{
+    if(!drag) return;
+    rec.x = drag.ox + (e.clientX-drag.x)/state.scale;
+    rec.y = drag.oy + (e.clientY-drag.y)/state.scale;
+    syncMediaEls();
+  });
+  window.addEventListener("pointerup",()=> drag=null);
+}
+function syncMediaEls(){
+  state.mediaEls.forEach(rec=>{
+    rec.el.style.display = rec.page===state.pageIndex? "block":"none";
+    rec.el.style.left = rec.x+"px";
+    rec.el.style.top = rec.y+"px";
+  });
+}
+
+/* background modal */
+$$(".bgopt").forEach(b=>{
+  b.onclick=()=>{
+    $$(".bgopt").forEach(x=>x.classList.remove("selected"));
+    b.classList.add("selected");
+    curPage().background = b.dataset.bg;
+    renderAll(); markDirty();
+  };
+});
+$$("[data-close]").forEach(b=> b.onclick = ()=> $("#"+b.dataset.close).classList.remove("show"));
+
+/* theme */
+function toggleTheme(){
+  state.theme = state.theme==="dark"?"light":"dark";
+  document.body.dataset.theme = state.theme;
+  $("#theme-label").textContent = state.theme==="dark"?"Koyu":"Açık";
+}
+
+/* text tool */
+function openTextModal(){ $("#modal-text").classList.add("show"); $("#text-input").value=""; $("#text-input").focus(); }
+$("#text-ok").onclick = ()=>{
+  const txt = $("#text-input").value.trim();
+  $("#modal-text").classList.remove("show");
+  if(!txt) return;
+  pushHistory();
+  curPage().objects.push({type:"text",color:state.color,size:state.size,x:160,y:160,text:txt});
+  renderAll();
+  state.tool="pen"; syncToolUI();
+};
+
+/* camera capture */
+async function openCamera(){
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({video:true});
+    const v = document.createElement("video"); v.srcObject=stream; v.autoplay=true; v.playsInline=true;
+    const wrap = document.createElement("div");
+    wrap.className="floatwin"; wrap.style.left="40%"; wrap.style.top="20%"; wrap.style.width="360px";
+    wrap.innerHTML = `<div class="fw-head">📷 Fotoğraf Çek<span class="spacer"></span><button class="fw-close">✕</button></div><div class="fw-body"></div>`;
+    wrap.querySelector(".fw-body").appendChild(v);
+    const shoot=document.createElement("button"); shoot.className="btn primary"; shoot.style.width="100%"; shoot.style.marginTop="10px"; shoot.textContent="📸 Çek";
+    wrap.querySelector(".fw-body").appendChild(shoot);
+    document.getElementById("floatwins").appendChild(wrap);
+    makeFloatDraggable(wrap);
+    wrap.querySelector(".fw-close").onclick=()=>{ stream.getTracks().forEach(t=>t.stop()); wrap.remove(); };
+    shoot.onclick=()=>{
+      const c=document.createElement("canvas"); c.width=v.videoWidth; c.height=v.videoHeight;
+      c.getContext("2d").drawImage(v,0,0);
+      const img=new Image();
+      img.onload=()=>{
+        pushHistory();
+        const maxW=420; const ratio=Math.min(1,maxW/img.width);
+        curPage().objects.push({type:"image",x:100,y:100,w:img.width*ratio,h:img.height*ratio,_img:img,_src:img.src});
+        renderAll();
+      };
+      img.src=c.toDataURL("image/png");
+      stream.getTracks().forEach(t=>t.stop()); wrap.remove();
+    };
+  }catch(err){ showToast("Kameraya erişilemedi"); }
+}
+
+/* ---------------- Present mode / curtain / spotlight ---------------- */
+function enterPresentMode(){
+  if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+  $("#menubar").style.display="none"; $("#toolbar").style.display="none"; $("#sidebar").style.display="none";
+  const exit=document.createElement("button");
+  exit.textContent="✕ Sunumdan Çık"; exit.className="btn"; exit.style.position="fixed"; exit.style.top="10px"; exit.style.right="10px"; exit.style.zIndex="999";
+  exit.onclick=()=>{
+    $("#menubar").style.display=""; $("#toolbar").style.display=""; $("#sidebar").style.display="";
+    if(document.fullscreenElement) document.exitFullscreen();
+    exit.remove();
+    fitToScreen();
+  };
+  document.body.appendChild(exit);
+  setTimeout(fitToScreen,60);
+}
+
+function toggleCurtain(){
+  const ov = $("#curtain-overlay");
+  ov.classList.toggle("show");
+  if(ov.classList.contains("show")) setupCurtainDrag();
+}
+function setupCurtainDrag(){
+  const panel = $("#curtain-overlay .curtain-panel");
+  const handle = $("#curtain-overlay .curtain-handle");
+  let dragging=false;
+  handle.onpointerdown=(e)=>{ dragging=true; e.stopPropagation(); };
+  window.addEventListener("pointermove",(e)=>{
+    if(!dragging) return;
+    const rect = $("#curtain-overlay").getBoundingClientRect();
+    let pct = ((e.clientY-rect.top)/rect.height)*100;
+    pct = Math.max(5,Math.min(95,pct));
+    panel.style.height = pct+"%";
+  });
+  window.addEventListener("pointerup",()=> dragging=false);
+}
+function toggleSpotlight(){
+  const ov = $("#spot-overlay");
+  ov.classList.toggle("show");
+  if(ov.classList.contains("show")) setupSpotlightDrag();
+}
+function setupSpotlightDrag(){
+  const hole = $("#spot-overlay .hole");
+  const ov = $("#spot-overlay");
+  let dragging=false;
+  function moveHole(x,y){
+    const rect = ov.getBoundingClientRect();
+    const r = hole.offsetWidth/2;
+    hole.style.left=(x-rect.left-r)+"px"; hole.style.top=(y-rect.top-r)+"px"; hole.style.marginLeft="0"; hole.style.marginTop="0";
+  }
+  ov.onpointerdown=(e)=>{ dragging=true; moveHole(e.clientX,e.clientY); };
+  ov.onpointermove=(e)=>{ if(dragging) moveHole(e.clientX,e.clientY); };
+  window.addEventListener("pointerup",()=> dragging=false);
+}
+
+/* ---------------- Floating draggable windows (common) ---------------- */
+function makeFloatDraggable(win){
+  const head = win.querySelector(".fw-head");
+  let drag=null;
+  head.addEventListener("pointerdown",(e)=>{
+    if(e.target.closest(".fw-close")) return;
+    const r=win.getBoundingClientRect();
+    drag={x:e.clientX,y:e.clientY,ox:r.left,oy:r.top};
+    win.style.left=r.left+"px"; win.style.top=r.top+"px";
+  });
+  window.addEventListener("pointermove",(e)=>{
+    if(!drag) return;
+    win.style.left=(drag.ox+(e.clientX-drag.x))+"px";
+    win.style.top=(drag.oy+(e.clientY-drag.y))+"px";
+  });
+  window.addEventListener("pointerup",()=> drag=null);
+}
+
+const floatWinRegistry = {};
+function openFloatWin(kind){
+  if(floatWinRegistry[kind]){ floatWinRegistry[kind].remove(); delete floatWinRegistry[kind]; }
+  const win = document.createElement("div");
+  win.className="floatwin";
+  win.style.left = (40+Object.keys(floatWinRegistry).length*30)+"px";
+  win.style.top = (90+Object.keys(floatWinRegistry).length*30)+"px";
+  win.style.width = kind==="picker"? "300px":"270px";
+  document.getElementById("floatwins").appendChild(win);
+  floatWinRegistry[kind]=win;
+
+  if(kind==="timer") buildTimerWin(win);
+  else if(kind==="clock") buildClockWin(win);
+  else if(kind==="dice") buildDiceWin(win);
+  else if(kind==="picker") buildPickerWin(win);
+
+  makeFloatDraggable(win);
+  win.querySelector(".fw-close").onclick=()=>{ win.remove(); delete floatWinRegistry[kind]; if(win._cleanup) win._cleanup(); };
+}
+
+function buildTimerWin(win){
+  win.innerHTML = `
+    <div class="fw-head">⏱️ Süreölçer<span class="spacer"></span><button class="fw-close">✕</button></div>
+    <div class="fw-body">
+      <div class="seg"><button class="seg-countdown active">Geri Sayım</button><button class="seg-stopwatch">Kronometre</button></div>
+      <div class="progress-track"><div class="progress-fill"></div></div>
+      <div class="big-clock">05:00</div>
+      <div class="preset-row">
+        <button class="preset-btn active" data-m="1">1 dk</button>
+        <button class="preset-btn" data-m="3">3 dk</button>
+        <button class="preset-btn" data-m="5">5 dk</button>
+        <button class="preset-btn" data-m="10">10 dk</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn primary t-start" style="flex:1">▶ Başlat</button>
+        <button class="btn t-reset" style="flex:1">↺ Sıfırla</button>
+      </div>
+    </div>`;
+  const clockEl = win.querySelector(".big-clock");
+  const fill = win.querySelector(".progress-fill");
+  let mode="countdown", totalMs=1*60000, remain=totalMs, running=false, last=0, elapsed=0;
+  function fmt(ms){
+    const s = Math.max(0,Math.round(ms/1000));
+    const m = Math.floor(s/60), sec = s%60;
+    return String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");
+  }
+  function paint(){
+    if(mode==="countdown"){ clockEl.textContent=fmt(remain); fill.style.width=(100-(remain/totalMs*100))+"%"; }
+    else { clockEl.textContent=fmt(elapsed); fill.style.width="100%"; }
+  }
+  paint();
+  win.querySelectorAll(".preset-btn").forEach(b=>{
+    b.onclick=()=>{
+      win.querySelectorAll(".preset-btn").forEach(x=>x.classList.remove("active"));
+      b.classList.add("active");
+      totalMs = parseInt(b.dataset.m,10)*60000; remain=totalMs; running=false; paint();
+    };
+  });
+  win.querySelector(".seg-countdown").onclick=()=>{ mode="countdown"; win.querySelector(".seg-countdown").classList.add("active"); win.querySelector(".seg-stopwatch").classList.remove("active"); running=false; remain=totalMs; paint(); };
+  win.querySelector(".seg-stopwatch").onclick=()=>{ mode="stopwatch"; win.querySelector(".seg-stopwatch").classList.add("active"); win.querySelector(".seg-countdown").classList.remove("active"); running=false; elapsed=0; paint(); };
+  win.querySelector(".t-reset").onclick=()=>{ running=false; remain=totalMs; elapsed=0; paint(); };
+  const startBtn = win.querySelector(".t-start");
+  startBtn.onclick=()=>{
+    running=!running; startBtn.textContent = running? "⏸ Duraklat":"▶ Başlat";
+    last=performance.now();
+  };
+  let raf;
+  function tick(now){
+    if(running){
+      const dt=now-last; last=now;
+      if(mode==="countdown"){ remain=Math.max(0,remain-dt); if(remain<=0){ running=false; startBtn.textContent="▶ Başlat"; showToast("Süre doldu!"); } }
+      else { elapsed+=dt; }
+      paint();
+    }
+    raf=requestAnimationFrame(tick);
+  }
+  raf=requestAnimationFrame(tick);
+  win._cleanup=()=> cancelAnimationFrame(raf);
+}
+
+function buildClockWin(win){
+  win.innerHTML = `
+    <div class="fw-head">🕒 Saat<span class="spacer"></span><button class="fw-close">✕</button></div>
+    <div class="fw-body" style="text-align:center;">
+      <svg viewBox="0 0 100 100" style="width:150px;height:150px;">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="2"/>
+        <g id="ticks"></g>
+        <line id="hr" x1="50" y1="50" x2="50" y2="28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+        <line id="mn" x1="50" y1="50" x2="50" y2="18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <line id="sc" x1="50" y1="50" x2="50" y2="14" stroke="#ef4458" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="50" cy="50" r="2.4" fill="currentColor"/>
+      </svg>
+      <div class="big-clock" style="font-size:24px;" id="digital-clock">--:--:--</div>
+      <div id="date-label" style="color:var(--text-dim);font-size:12.5px;"></div>
+    </div>`;
+  const ticksG = win.querySelector("#ticks");
+  for(let i=0;i<12;i++){
+    const a = i*30*Math.PI/180;
+    const x1=50+42*Math.sin(a), y1=50-42*Math.cos(a);
+    const x2=50+37*Math.sin(a), y2=50-37*Math.cos(a);
+    ticksG.innerHTML += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width="2"/>`;
+  }
+  const hr=win.querySelector("#hr"), mn=win.querySelector("#mn"), sc=win.querySelector("#sc");
+  const dg=win.querySelector("#digital-clock"), dl=win.querySelector("#date-label");
+  const days=["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+  const months=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+  function paint(){
+    const d=new Date();
+    const h=d.getHours()%12, m=d.getMinutes(), s=d.getSeconds();
+    hr.setAttribute("transform",`rotate(${h*30+m*0.5} 50 50)`);
+    mn.setAttribute("transform",`rotate(${m*6} 50 50)`);
+    sc.setAttribute("transform",`rotate(${s*6} 50 50)`);
+    dg.textContent = String(d.getHours()).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+    dl.textContent = `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${days[d.getDay()]}`;
+  }
+  paint();
+  const iv=setInterval(paint,1000);
+  win._cleanup=()=> clearInterval(iv);
+}
+
+function buildDiceWin(win){
+  win.innerHTML = `
+    <div class="fw-head">🎲 Zar<span class="spacer"></span><button class="fw-close">✕</button></div>
+    <div class="fw-body">
+      <div class="seg"><button class="dn active" data-n="1">1 zar</button><button class="dn" data-n="2">2 zar</button><button class="dn" data-n="3">3 zar</button></div>
+      <div class="dice-wrap"></div>
+      <button class="btn primary" style="width:100%" id="roll-btn">🎲 Zar At</button>
+    </div>`;
+  let n=1;
+  const wrap = win.querySelector(".dice-wrap");
+  const PIPS = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+  function renderDice(values){
+    wrap.innerHTML="";
+    values.forEach(v=>{
+      const die=document.createElement("div"); die.className="die";
+      for(let i=0;i<9;i++){ const dot=document.createElement("i"); if(PIPS[v].includes(i)) dot.style.opacity=1; die.appendChild(dot); }
+      wrap.appendChild(die);
+    });
+  }
+  renderDice([1]);
+  win.querySelectorAll(".dn").forEach(b=> b.onclick=()=>{
+    win.querySelectorAll(".dn").forEach(x=>x.classList.remove("active")); b.classList.add("active");
+    n=parseInt(b.dataset.n,10); renderDice(Array(n).fill(1));
+  });
+  win.querySelector("#roll-btn").onclick=()=>{
+    let count=0;
+    const iv=setInterval(()=>{
+      renderDice(Array.from({length:n},()=>1+Math.floor(Math.random()*6)));
+      count++;
+      if(count>8){ clearInterval(iv); }
+    },70);
+  };
+}
+
+function buildPickerWin(win){
+  win.innerHTML = `
+    <div class="fw-head">🎯 Öğrenci Seçici<span class="spacer"></span><button class="fw-close">✕</button></div>
+    <div class="fw-body">
+      <textarea class="names" placeholder="Sınıf listesini yazın veya yapıştırın (her satıra bir isim). Liste bu cihazda saklanır."></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button class="btn" id="picker-save" style="flex:1">✓ Kaydet</button>
+        <button class="btn primary" id="picker-pick" style="flex:1">🎯 Seç</button>
+      </div>
+      <div class="picker-result"></div>
+    </div>`;
+  const ta = win.querySelector("textarea");
+  ta.value = localStorage.getItem("mgtahta_v2_students") || "";
+  win.querySelector("#picker-save").onclick=()=>{
+    localStorage.setItem("mgtahta_v2_students", ta.value);
+    showToast("Liste kaydedildi");
+  };
+  win.querySelector("#picker-pick").onclick=()=>{
+    const names = ta.value.split("\n").map(s=>s.trim()).filter(Boolean);
+    const res = win.querySelector(".picker-result");
+    if(!names.length){ res.textContent="Önce liste girin"; return; }
+    let i=0;
+    const iv=setInterval(()=>{
+      res.textContent = names[Math.floor(Math.random()*names.length)];
+      i++;
+      if(i>14){ clearInterval(iv); res.textContent = "🎉 "+names[Math.floor(Math.random()*names.length)]; }
+    },80);
+  };
+}
+
+/* ---------------- Measurement tools (ruler/setsquare/protractor/compass) ---------------- */
+let measureCounter=0;
+function addMeasureTool(kind){
+  measureCounter++;
+  const el = document.createElement("div");
+  el.className="measure-tool";
+  el.style.left="300px"; el.style.top="220px";
+  let angle=0;
+  if(kind==="ruler"){
+    el.innerHTML = rulerSVG();
+  } else if(kind==="setsquare"){
+    el.innerHTML = setSquareSVG();
+  } else if(kind==="protractor"){
+    el.innerHTML = protractorSVG();
+  } else if(kind==="compass"){
+    el.innerHTML = compassSVG();
+  }
+  const rot=document.createElement("div"); rot.className="mt-rotate"; rot.textContent="⟳";
+  const rm=document.createElement("div"); rm.className="mt-remove"; rm.textContent="✕";
+  el.appendChild(rot); el.appendChild(rm);
+  stageWrap.appendChild(el);
+  rm.onclick=()=> el.remove();
+
+  let drag=null;
+  el.addEventListener("pointerdown",(e)=>{
+    if(e.target===rot||e.target===rm) return;
+    el.classList.add("dragging");
+    const r=el.getBoundingClientRect();
+    drag={x:e.clientX,y:e.clientY, ox:parseFloat(el.style.left), oy:parseFloat(el.style.top)};
+  });
+  window.addEventListener("pointermove",(e)=>{
+    if(!drag) return;
+    el.style.left=(drag.ox+(e.clientX-drag.x))+"px";
+    el.style.top=(drag.oy+(e.clientY-drag.y))+"px";
+  });
+  window.addEventListener("pointerup",()=>{ drag=null; el.classList.remove("dragging"); });
+
+  let rotating=false, rotStart=0, angleStart=0, centerPt=null;
+  rot.addEventListener("pointerdown",(e)=>{
+    rotating=true; e.stopPropagation();
+    const r=el.getBoundingClientRect();
+    centerPt={x:r.left+r.width/2, y:r.top+r.height/2};
+    rotStart = Math.atan2(e.clientY-centerPt.y, e.clientX-centerPt.x);
+    angleStart = angle;
+  });
+  window.addEventListener("pointermove",(e)=>{
+    if(!rotating) return;
+    const cur = Math.atan2(e.clientY-centerPt.y, e.clientX-centerPt.x);
+    angle = angleStart + (cur-rotStart)*180/Math.PI;
+    el.style.transform = `rotate(${angle}deg)`;
+  });
+  window.addEventListener("pointerup",()=> rotating=false);
+}
+function rulerSVG(){
+  return `<svg width="320" height="60" viewBox="0 0 320 60">
+    <rect x="2" y="2" width="316" height="56" rx="6" fill="rgba(255,220,120,.92)" stroke="#b08900" stroke-width="1.5"/>
+    ${Array.from({length:33},(_,i)=>{
+      const x=5+i*9.7; const big=i%5===0; const h=big?20:10;
+      return `<line x1="${x}" y1="4" x2="${x}" y2="${4+h}" stroke="#7a5b00" stroke-width="${big?1.4:1}"/>` + (big?`<text x="${x+1}" y="38" font-size="9" fill="#5c4500">${i}</text>`:"");
+    }).join("")}
+  </svg>`;
+}
+function setSquareSVG(){
+  return `<svg width="200" height="200" viewBox="0 0 200 200">
+    <polygon points="5,195 195,195 5,5" fill="rgba(147,197,253,.85)" stroke="#1d4ed8" stroke-width="1.5"/>
+    <text x="15" y="185" font-size="10" fill="#1e3a8a">90°</text>
+    <text x="150" y="190" font-size="10" fill="#1e3a8a">45°</text>
+    <text x="10" y="20" font-size="10" fill="#1e3a8a">45°</text>
+  </svg>`;
+}
+function protractorSVG(){
+  return `<svg width="260" height="140" viewBox="0 0 260 140">
+    <path d="M10,130 A120,120 0 0 1 250,130 Z" fill="rgba(167,243,208,.85)" stroke="#047857" stroke-width="1.5"/>
+    ${Array.from({length:19},(_,i)=>{
+      const a = Math.PI*(i*10)/180; const x1=130-118*Math.cos(a), y1=130-118*Math.sin(a);
+      const big = i%3===0; const x2=130-(big?100:110)*Math.cos(a), y2=130-(big?100:110)*Math.sin(a);
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#047857" stroke-width="${big?1.3:0.8}"/>`;
+    }).join("")}
+    <line x1="10" y1="130" x2="250" y2="130" stroke="#047857" stroke-width="1.5"/>
+  </svg>`;
+}
+function compassSVG(){
+  return `<svg width="160" height="200" viewBox="0 0 160 200">
+    <line x1="80" y1="20" x2="30" y2="190" stroke="#9ca3af" stroke-width="5" stroke-linecap="round"/>
+    <line x1="80" y1="20" x2="130" y2="190" stroke="#9ca3af" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="80" cy="20" r="10" fill="#6b7280"/>
+    <circle cx="30" cy="190" r="4" fill="#111827"/>
+    <path d="M118 188l12 2-6 11z" fill="#374151"/>
+  </svg>`;
+}
+
+/* ---------------- PDF export (reuse proven flow) ---------------- */
+function openPdfExport(){
+  const total = state.pages.length;
+  const name = ($("#doc-title").value||"mg-matematik-tahta")+".pdf";
+  askConfirm("PDF Olarak İndir", `PDF oluşturulsun mu? (Toplam sayfa: ${total}) Tüm sayfalar dışa aktarılacak.`, ()=>{
+    buildAndSavePdf(name);
+  });
+}
+async function buildAndSavePdf(filename){
+  showToast("PDF oluşturuluyor...");
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({orientation:"landscape", unit:"px", format:[PAGE_W,PAGE_H]});
+  for(let i=0;i<state.pages.length;i++){
+    const off = document.createElement("canvas"); off.width=PAGE_W; off.height=PAGE_H;
+    const og = off.getContext("2d");
+    drawBackground(og, state.pages[i].background);
+    state.pages[i].objects.forEach(o=>drawObject(og,o));
+    const imgData = off.toDataURL("image/jpeg", 0.92);
+    if(i>0) doc.addPage([PAGE_W,PAGE_H],"landscape");
+    doc.addImage(imgData, "JPEG", 0, 0, PAGE_W, PAGE_H);
+  }
+  const blobUrl = doc.output("bloburl");
+  const a=document.createElement("a"); a.href=blobUrl; a.download=filename; a.click();
+  showToast(`${filename} indirildi (İndirilenler)`, "Aç", ()=> window.open(blobUrl,"_blank"));
+}
+$("#btn-pdf").onclick = openPdfExport;
+
+/* ---------------- Boot ---------------- */
+function boot(){
+  loadLocal();
+  document.body.dataset.theme=state.theme;
+  fitToScreen();
+  renderAll();
+  updateUndoRedoBtns();
+  window.addEventListener("beforeunload", saveLocal);
+  if("serviceWorker" in navigator){
+    window.addEventListener("load", ()=> navigator.serviceWorker.register("sw.js").catch(()=>{}));
+  }
+}
+boot();
+
 })();
 </script>
 </body>
