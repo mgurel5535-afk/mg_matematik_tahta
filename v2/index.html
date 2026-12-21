@@ -394,6 +394,15 @@
   </div>
 </div>
 
+<!-- Confirm modal -->
+<div class="modal-backdrop" id="modal-confirm">
+  <div class="modal">
+    <div class="modal-head" id="confirm-title">Onay</div>
+    <div class="modal-body" id="confirm-body"></div>
+    <div class="modal-foot"><button class="btn" id="confirm-cancel">İptal</button><button class="btn primary" id="confirm-ok">Tamam</button></div>
+  </div>
+</div>
+
 <!-- Text input modal -->
 <div class="modal-backdrop" id="modal-text">
   <div class="modal">
@@ -415,6 +424,17 @@
 
 const $ = s=>document.querySelector(s);
 const $$ = s=>Array.from(document.querySelectorAll(s));
+
+/* ---------------- Confirm modal (replaces native confirm()) ---------------- */
+function askConfirm(title, body, onYes){
+  $("#confirm-title").textContent = title;
+  $("#confirm-body").textContent = body;
+  $("#modal-confirm").classList.add("show");
+  const okBtn = $("#confirm-ok"), cancelBtn = $("#confirm-cancel");
+  function cleanup(){ $("#modal-confirm").classList.remove("show"); okBtn.onclick=null; cancelBtn.onclick=null; }
+  okBtn.onclick = ()=>{ cleanup(); onYes(); };
+  cancelBtn.onclick = ()=> cleanup();
+}
 
 /* ---------------- Toast ---------------- */
 let toastTimer=null;
@@ -829,11 +849,11 @@ $("#btn-delete").onclick = ()=>{
     idxs.forEach(i=>curPage().objects.splice(i,1));
     clearSelection(); renderAll();
   } else {
-    if(confirm("Sayfadaki tüm çizimler silinsin mi?")){
+    askConfirm("Sayfayı Temizle","Sayfadaki tüm çizimler silinsin mi?", ()=>{
       pushHistory();
       curPage().objects = [];
       renderAll();
-    }
+    });
   }
 };
 $("#btn-copy").onclick = ()=> copySelection();
@@ -1232,9 +1252,10 @@ function syncToolUI(){
 }
 
 function fileNew(){
-  if(!confirm("Yeni sunum oluşturulsun mu? Kaydedilmemiş değişiklikler kaybolabilir.")) return;
-  state.pages=[newPage()]; state.pageIndex=0; state.history=[]; state.future=[];
-  clearSelection(); renderAll(); markDirty();
+  askConfirm("Yeni Sunum","Yeni sunum oluşturulsun mu? Kaydedilmemiş değişiklikler kaybolabilir.", ()=>{
+    state.pages=[newPage()]; state.pageIndex=0; state.history=[]; state.future=[];
+    clearSelection(); renderAll(); markDirty();
+  });
 }
 function fileSaveAs(){
   const data = JSON.stringify({pages:state.pages,title:$("#doc-title").value});
@@ -1726,8 +1747,9 @@ function compassSVG(){
 function openPdfExport(){
   const total = state.pages.length;
   const name = ($("#doc-title").value||"mg-matematik-tahta")+".pdf";
-  if(!confirm(`PDF oluşturulsun mu? (Toplam sayfa: ${total})\nTüm sayfalar dışa aktarılacak.`)) return;
-  buildAndSavePdf(name);
+  askConfirm("PDF Olarak İndir", `PDF oluşturulsun mu? (Toplam sayfa: ${total}) Tüm sayfalar dışa aktarılacak.`, ()=>{
+    buildAndSavePdf(name);
+  });
 }
 async function buildAndSavePdf(filename){
   showToast("PDF oluşturuluyor...");
