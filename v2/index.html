@@ -544,6 +544,7 @@ function activateDrawTool(name, label){
   showToast((label||"Araç")+" seçildi — tuvale çizin");
 }
 const SHAPE_DEFAULT_SCALE = { poly2d:70, poly3d:70, coord:40, numberline:40 };
+const NUMBERLINE_UNIT = 40; // fixed px-per-unit spacing — enlarging the shape adds more numbers instead of stretching the gaps
 const state = {
   tool: "pen",
   color: "#15181f",
@@ -900,8 +901,8 @@ function drawObject(g, o){
   g.restore();
 }
 function drawCoord(g,o){
-  const s=o.scale||40;
-  const xL=o.cx-s*7, xR=o.cx+s*7, yT=o.cy-s*5, yB=o.cy+s*5;
+  const s=o.unit||NUMBERLINE_UNIT, hx=o.halfX||7, hy=o.halfY||5;
+  const xL=o.cx-s*hx, xR=o.cx+s*hx, yT=o.cy-s*hy, yB=o.cy+s*hy;
   g.strokeStyle=o.color; g.lineWidth=Math.max(1.2,o.size*0.4);
   g.beginPath(); g.moveTo(xL,o.cy); g.lineTo(xR,o.cy); g.moveTo(o.cx,yT); g.lineTo(o.cx,yB); g.stroke();
   const headLen=Math.max(9,(o.size||4)*1.8);
@@ -910,23 +911,23 @@ function drawCoord(g,o){
   drawArrowhead(g,o.cx,yT,-Math.PI/2,headLen,o.color);
   drawArrowhead(g,o.cx,yB,Math.PI/2,headLen,o.color);
   g.font="11px Arial"; g.textAlign="center";
-  for(let i=-6;i<=6;i++){ if(i===0) continue; g.beginPath(); g.moveTo(o.cx+i*s,o.cy-4); g.lineTo(o.cx+i*s,o.cy+4); g.stroke(); g.fillStyle=o.color; g.fillText(String(i), o.cx+i*s, o.cy+16); }
+  for(let i=-(hx-1);i<=(hx-1);i++){ if(i===0) continue; g.beginPath(); g.moveTo(o.cx+i*s,o.cy-4); g.lineTo(o.cx+i*s,o.cy+4); g.stroke(); g.fillStyle=o.color; g.fillText(String(i), o.cx+i*s, o.cy+16); }
   g.textAlign="right";
-  for(let i=-4;i<=4;i++){ if(i===0) continue; g.beginPath(); g.moveTo(o.cx-4,o.cy+i*s); g.lineTo(o.cx+4,o.cy+i*s); g.stroke(); g.fillStyle=o.color; g.fillText(String(-i), o.cx-8, o.cy+i*s+4); }
+  for(let i=-(hy-1);i<=(hy-1);i++){ if(i===0) continue; g.beginPath(); g.moveTo(o.cx-4,o.cy+i*s); g.lineTo(o.cx+4,o.cy+i*s); g.stroke(); g.fillStyle=o.color; g.fillText(String(-i), o.cx-8, o.cy+i*s+4); }
   g.textAlign="left";
   g.fillStyle=o.color; g.font="13px Arial";
   g.fillText("x", xR+headLen+4, o.cy+4); g.fillText("y", o.cx-4, yT-headLen-4);
 }
 function drawNumberline(g,o){
-  const s=o.scale||40;
-  const xL=o.cx-s*8, xR=o.cx+s*8;
+  const s=o.unit||NUMBERLINE_UNIT, half=o.half||8;
+  const xL=o.cx-s*half, xR=o.cx+s*half;
   g.strokeStyle=o.color; g.lineWidth=Math.max(1.2,o.size*0.4);
   g.beginPath(); g.moveTo(xL,o.cy); g.lineTo(xR,o.cy); g.stroke();
   const headLen=Math.max(9,(o.size||4)*1.8);
   drawArrowhead(g,xR,o.cy,0,headLen,o.color);
   drawArrowhead(g,xL,o.cy,Math.PI,headLen,o.color);
   g.font="12px Arial"; g.fillStyle=o.color; g.textAlign="center";
-  for(let i=-8;i<=8;i++){
+  for(let i=-half;i<=half;i++){
     const x=o.cx+i*s;
     g.beginPath(); g.moveTo(x,o.cy-6); g.lineTo(x,o.cy+6); g.stroke();
     g.fillText(String(i), x, o.cy+22);
@@ -1161,8 +1162,8 @@ function getObjectBounds(o){
       const r=Math.hypot(o.x2-o.x1,o.y2-o.y1);
       return {x:o.x1-r,y:o.y1-r,w:r*2,h:r*2};
     }
-    case "coord": return {x:o.cx-(o.scale||40)*7,y:o.cy-(o.scale||40)*5,w:(o.scale||40)*14,h:(o.scale||40)*10};
-    case "numberline": return {x:o.cx-(o.scale||40)*8,y:o.cy-24,w:(o.scale||40)*16,h:48};
+    case "coord": { const s=o.unit||NUMBERLINE_UNIT, hx=o.halfX||7, hy=o.halfY||5; return {x:o.cx-s*hx,y:o.cy-s*hy,w:s*hx*2,h:s*hy*2}; }
+    case "numberline": { const s=o.unit||NUMBERLINE_UNIT, half=o.half||8; return {x:o.cx-s*half,y:o.cy-24,w:s*half*2,h:48}; }
     case "poly2d": return poly2dBounds(o);
     case "poly3d": return poly3dBounds(o);
     case "text": return {x:o.x,y:o.y-(o.size*4+14), w: Math.max(40,(o.text.length||1)*(o.size*2+6)), h:(o.size*4+18)*(o.text.split("\n").length)};
@@ -1597,9 +1598,9 @@ function onPointerDown(e){
   } else if(tool==="circle"){
     state.activeStroke = { type:"circle", color:state.color, size:state.size, x1:p.x,y1:p.y,x2:p.x,y2:p.y };
   } else if(tool==="shape2d-numberline"){
-    state.activeStroke = { type:"numberline", color:state.color, size:state.size, cx:p.x, cy:p.y, scale:SHAPE_DEFAULT_SCALE.numberline };
+    state.activeStroke = { type:"numberline", color:state.color, size:state.size, cx:p.x, cy:p.y, unit:NUMBERLINE_UNIT, half:8 };
   } else if(tool==="shape2d-coord"){
-    state.activeStroke = { type:"coord", color:state.color, size:state.size, cx:p.x, cy:p.y, scale:SHAPE_DEFAULT_SCALE.coord };
+    state.activeStroke = { type:"coord", color:state.color, size:state.size, cx:p.x, cy:p.y, unit:NUMBERLINE_UNIT, halfX:7, halfY:5 };
   } else if(tool.indexOf("shape2d-")===0){
     const kind = tool.replace("shape2d-","");
     state.activeStroke = { type:"poly2d", kind, color:state.color, size:state.size, cx:p.x, cy:p.y, scale:SHAPE_DEFAULT_SCALE.poly2d };
@@ -1664,8 +1665,17 @@ function onPointerMove(e){
     if(o._stage===0){ o.cx=p.x; o.cy=p.y; }
     else { o.x2=p.x; o.y2=p.y; }
   }
-  else if(o.type==="poly2d" || o.type==="poly3d" || o.type==="coord" || o.type==="numberline"){
+  else if(o.type==="poly2d" || o.type==="poly3d"){
     o.scale = Math.max(16, Math.hypot(p.x-o.cx, p.y-o.cy));
+  }
+  else if(o.type==="numberline"){
+    const d = Math.hypot(p.x-o.cx, p.y-o.cy);
+    o.half = Math.max(4, Math.round(d/o.unit));
+  }
+  else if(o.type==="coord"){
+    const d = Math.hypot(p.x-o.cx, p.y-o.cy);
+    const hx = Math.max(4, Math.round(d/o.unit));
+    o.halfX = hx; o.halfY = Math.max(3, Math.round(hx*5/7));
   }
   render();
 }
@@ -1689,7 +1699,12 @@ function onPointerUp(e){
     if(maybeRecognizeShape(o)){ /* replaced in place */ }
     pushHistory();
     curPage().objects.push(o);
+    const newIdx = curPage().objects.length-1;
     state.activeStroke=null;
+    if(o.type==="poly2d" || o.type==="poly3d" || o.type==="coord" || o.type==="numberline"){
+      // ready to move right away, without switching tools by hand first
+      state.tool="select"; state.selection=[newIdx]; syncToolUI();
+    }
     renderAll();
   }
 }
