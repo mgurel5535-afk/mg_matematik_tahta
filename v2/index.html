@@ -542,6 +542,7 @@ function activateDrawTool(name, label){
   state.tool = name; clearSelection(); syncToolUI();
   showToast((label||"Araç")+" seçildi — tuvale çizin");
 }
+const SHAPE_DEFAULT_SCALE = { poly2d:70, poly3d:70, coord:40, numberline:40 };
 const state = {
   tool: "pen",
   color: "#15181f",
@@ -1552,14 +1553,16 @@ function onPointerDown(e){
     state.activeStroke = { type:"rect", color:state.color, size:state.size, x1:p.x,y1:p.y,x2:p.x,y2:p.y };
   } else if(tool==="circle"){
     state.activeStroke = { type:"circle", color:state.color, size:state.size, x1:p.x,y1:p.y,x2:p.x,y2:p.y };
-  } else if(tool==="coord"){
-    pushHistory();
-    curPage().objects.push({type:"coord",color:state.color,size:state.size,cx:p.x,cy:p.y,scale:40});
-    renderAll(); state.tool="select"; syncToolUI(); return;
-  } else if(tool==="numberline"){
-    pushHistory();
-    curPage().objects.push({type:"numberline",color:state.color,size:state.size,cx:p.x,cy:p.y,scale:40});
-    renderAll(); state.tool="select"; syncToolUI(); return;
+  } else if(tool==="shape2d-numberline"){
+    state.activeStroke = { type:"numberline", color:state.color, size:state.size, cx:p.x, cy:p.y, scale:SHAPE_DEFAULT_SCALE.numberline };
+  } else if(tool==="shape2d-coord"){
+    state.activeStroke = { type:"coord", color:state.color, size:state.size, cx:p.x, cy:p.y, scale:SHAPE_DEFAULT_SCALE.coord };
+  } else if(tool.indexOf("shape2d-")===0){
+    const kind = tool.replace("shape2d-","");
+    state.activeStroke = { type:"poly2d", kind, color:state.color, size:state.size, cx:p.x, cy:p.y, scale:SHAPE_DEFAULT_SCALE.poly2d };
+  } else if(tool.indexOf("shape3d-")===0){
+    const kind = tool.replace("shape3d-","");
+    state.activeStroke = { type:"poly3d", kind, color:state.color, size:state.size, cx:p.x, cy:p.y, scale:SHAPE_DEFAULT_SCALE.poly3d };
   }
   render();
 }
@@ -1617,6 +1620,9 @@ function onPointerMove(e){
   else if(o.type==="angle"){
     if(o._stage===0){ o.cx=p.x; o.cy=p.y; }
     else { o.x2=p.x; o.y2=p.y; }
+  }
+  else if(o.type==="poly2d" || o.type==="poly3d" || o.type==="coord" || o.type==="numberline"){
+    o.scale = Math.max(16, Math.hypot(p.x-o.cx, p.y-o.cy));
   }
   render();
 }
@@ -1825,15 +1831,15 @@ function handleMenuAction(act){
     case "shape2d-square": case "shape2d-triangle": case "shape2d-righttriangle":
     case "shape2d-equitriangle": case "shape2d-parallelogram": case "shape2d-rhombus":
     case "shape2d-kite": case "shape2d-trapezoid": case "shape2d-pentagon": case "shape2d-hexagon":
-      insertShape2D(act.replace("shape2d-","")); break;
-    case "shape2d-numberline": insertNumberlineShape(); break;
-    case "shape2d-coord": insertCoordShape(); break;
+      activateDrawTool(act, POLY2D_NAMES[act.replace("shape2d-","")]); break;
+    case "shape2d-numberline": activateDrawTool(act,"Sayı Doğrusu"); break;
+    case "shape2d-coord": activateDrawTool(act,"Koordinat Sistemi"); break;
 
     case "shape3d-cube": case "shape3d-cuboid": case "shape3d-sqprism": case "shape3d-triprism":
     case "shape3d-sqpyramid": case "shape3d-rectpyramid": case "shape3d-tripyramid": case "shape3d-tetrahedron":
     case "shape3d-cylinder": case "shape3d-cone": case "shape3d-sphere":
     case "shape3d-conefrustum": case "shape3d-pyramidfrustum": case "shape3d-spherefrustum":
-      insertShape3D(act.replace("shape3d-","")); break;
+      activateDrawTool(act, POLY3D_NAMES[act.replace("shape3d-","")]); break;
   }
 }
 
