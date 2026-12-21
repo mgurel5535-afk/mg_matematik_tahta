@@ -1431,7 +1431,11 @@ function onPointerDown(e){
     const def = LINE_TOOL_DEFS[tool];
     state.activeStroke = { type:"line", color:state.color, size:state.size, x1:p.x,y1:p.y,x2:p.x,y2:p.y, variant:def.variant, dashed:def.dashed };
   } else if(tool==="angle"){
-    state.activeStroke = { type:"angle", color:state.color, size:state.size, x1:p.x,y1:p.y,cx:p.x,cy:p.y,x2:p.x,y2:p.y, _stage:0 };
+    if(state.activeStroke && state.activeStroke.type==="angle" && state.activeStroke._stage===1){
+      state.activeStroke.x2=p.x; state.activeStroke.y2=p.y;
+    } else {
+      state.activeStroke = { type:"angle", color:state.color, size:state.size, x1:p.x,y1:p.y,cx:p.x,cy:p.y,x2:p.x,y2:p.y, _stage:0 };
+    }
   } else if(tool==="rect"){
     state.activeStroke = { type:"rect", color:state.color, size:state.size, x1:p.x,y1:p.y,x2:p.x,y2:p.y };
   } else if(tool==="circle"){
