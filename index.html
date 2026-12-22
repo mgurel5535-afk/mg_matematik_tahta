@@ -1953,14 +1953,21 @@ $("#fileinput").addEventListener("change", async (e)=>{
         for(let i=1;i<=pdf.numPages;i++){
           const page = await pdf.getPage(i);
           const baseVp = page.getViewport({scale:1});
-          const scale = Math.min(PAGE_W/baseVp.width, PAGE_H/baseVp.height)*2;
-          const vp = page.getViewport({scale});
+          // fitScale: how much the PDF page shrinks/grows to fit the whiteboard page WITHOUT
+          // distorting its aspect ratio (no stretch to fill — PDF stays "olduğu gibi")
+          const fitScale = Math.min(PAGE_W/baseVp.width, PAGE_H/baseVp.height);
+          // render at a higher resolution than the fit size so the image stays sharp when
+          // the user zooms/enlarges it later instead of getting blurry/pixelated ("bozulmasın")
+          const renderScale = fitScale*3;
+          const vp = page.getViewport({scale:renderScale});
           const off = document.createElement("canvas");
           off.width=Math.ceil(vp.width); off.height=Math.ceil(vp.height);
           await page.render({canvasContext:off.getContext("2d"), viewport:vp}).promise;
           const dataUrl = off.toDataURL("image/png");
           const img = await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.src=dataUrl; });
-          const pg = { objects:[{type:"image",x:0,y:0,w:PAGE_W,h:PAGE_H,_img:img,_src:dataUrl}], background:"white" };
+          const w = baseVp.width*fitScale, h = baseVp.height*fitScale;
+          const x = (PAGE_W-w)/2, y = (PAGE_H-h)/2;
+          const pg = { objects:[{type:"image",x,y,w,h,_img:img,_src:dataUrl}], background:"white" };
           state.pages.splice(state.pageIndex+1,0,pg);
           state.pageIndex++;
         }
@@ -1969,7 +1976,10 @@ $("#fileinput").addEventListener("change", async (e)=>{
       } else if(f.type.startsWith("image/")){
         const img = await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.src=URL.createObjectURL(f); });
         pushHistory();
-        const pg = { objects:[{type:"image",x:0,y:0,w:PAGE_W,h:PAGE_H,_img:img,_src:img.src}], background:"white" };
+        const fitScale = Math.min(PAGE_W/img.width, PAGE_H/img.height);
+        const w = img.width*fitScale, h = img.height*fitScale;
+        const x = (PAGE_W-w)/2, y = (PAGE_H-h)/2;
+        const pg = { objects:[{type:"image",x,y,w,h,_img:img,_src:img.src}], background:"white" };
         state.pages.splice(state.pageIndex+1,0,pg);
         state.pageIndex++;
         clearSelection(); renderAll(); markDirty();
