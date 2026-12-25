@@ -1182,6 +1182,84 @@ function moveObjectBy(o,dx,dy){
     case "image": o.x+=dx;o.y+=dy; break;
   }
 }
+/* ---------------- Resize handles (selected object can be resized, not just moved) ---------------- */
+function getHandles(o){
+  if(o.type==="line"){
+    return [{id:"p1",x:o.x1,y:o.y1},{id:"p2",x:o.x2,y:o.y2}];
+  }
+  if(o.type==="angle"){
+    return [{id:"vertex",x:o.cx,y:o.cy},{id:"p1",x:o.x1,y:o.y1},{id:"p2",x:o.x2,y:o.y2}];
+  }
+  if(o.type==="path" || o.type==="highlighter"){
+    return [];
+  }
+  const b = getObjectBounds(o);
+  return [
+    {id:"nw",x:b.x,y:b.y}, {id:"ne",x:b.x+b.w,y:b.y},
+    {id:"sw",x:b.x,y:b.y+b.h}, {id:"se",x:b.x+b.w,y:b.y+b.h}
+  ];
+}
+function hitTestHandle(o,x,y){
+  const r = 14;
+  const hs = getHandles(o);
+  for(const h of hs){ if(Math.hypot(x-h.x,y-h.y)<=r) return h.id; }
+  return null;
+}
+const HANDLE_OPPOSITE = { nw:"se", ne:"sw", sw:"ne", se:"nw" };
+function applyResize(o, handleId, px, py){
+  switch(o.type){
+    case "line":
+      if(handleId==="p1"){ o.x1=px; o.y1=py; } else { o.x2=px; o.y2=py; }
+      break;
+    case "angle":
+      if(handleId==="vertex"){ o.cx=px; o.cy=py; }
+      else if(handleId==="p1"){ o.x1=px; o.y1=py; }
+      else { o.x2=px; o.y2=py; }
+      break;
+    case "rect": {
+      const a = state.resizeAnchor; if(!a) return;
+      o.x1=a.x; o.y1=a.y; o.x2=px; o.y2=py;
+      break;
+    }
+    case "circle":
+      o.x2=px; o.y2=py; // center (x1,y1) stays fixed; radius = distance to (x2,y2)
+      break;
+    case "image": {
+      const a = state.resizeAnchor; if(!a) return;
+      const origW = state.resizeOrigW||o.w, origH = state.resizeOrigH||o.h;
+      const ratio = origW/Math.max(1,origH);
+      let newW = Math.abs(px-a.x), newH = Math.abs(py-a.y);
+      // keep the image's own aspect ratio locked while resizing, so it never gets squished/distorted
+      if(newW/Math.max(1,newH) > ratio){ newW = newH*ratio; } else { newH = newW/ratio; }
+      newW = Math.max(20,newW); newH = Math.max(20,newH);
+      o.x = px>=a.x ? a.x : a.x-newW;
+      o.y = py>=a.y ? a.y : a.y-newH;
+      o.w = newW; o.h = newH;
+      break;
+    }
+    case "poly2d": case "poly3d":
+      o.scale = Math.max(16, Math.hypot(px-o.cx, py-o.cy));
+      break;
+    case "numberline": {
+      const d = Math.hypot(px-o.cx, py-o.cy);
+      o.half = Math.max(4, Math.round(d/o.unit));
+      break;
+    }
+    case "coord": {
+      const d = Math.hypot(px-o.cx, py-o.cy);
+      const hx = Math.max(4, Math.round(d/o.unit));
+      o.halfX = hx; o.halfY = Math.max(3, Math.round(hx*5/7));
+      break;
+    }
+    case "text": {
+      const d = Math.hypot(px-o.x, py-o.y);
+      const origD = state.resizeOrigDist||1;
+      const ratio = d/origD;
+      o.size = Math.min(40, Math.max(2, Math.round((state.resizeOrigSize||o.size)*ratio)));
+      break;
+    }
+  }
+}
 
 /* ---------------- Render ---------------- */
 let needsLoop=false;
@@ -1248,9 +1326,7 @@ function render(){
     g.strokeRect(b.x,b.y,b.w,b.h);
     g.setLineDash([]);
     g.fillStyle="#6d6bf8";
-    [[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]].forEach(([hx,hy])=>{
-      g.fillRect(hx-5,hy-5,10,10);
-    });
+    getHandles(o).forEach(h=>{ g.fillRect(h.x-5,h.y-5,10,10); });
     g.restore();
   });
   if(state.marquee){
@@ -1555,6 +1631,25 @@ function onPointerDown(e){
     return;
   }
   if(tool==="select" || tool==="lasso"){
+    if(state.selection.length===1){
+      const selObj = curPage().objects[state.selection[0]];
+      if(selObj){
+        const hid = hitTestHandle(selObj,p.x,p.y);
+        if(hid){
+          const b = getObjectBounds(selObj);
+          const oppId = HANDLE_OPPOSITE[hid];
+          const oppPos = oppId==="nw"?{x:b.x,y:b.y}:oppId==="ne"?{x:b.x+b.w,y:b.y}:oppId==="sw"?{x:b.x,y:b.y+b.h}:oppId==="se"?{x:b.x+b.w,y:b.y+b.h}:null;
+          state.resizeAnchor = oppPos;
+          state.resizeOrigW = b.w; state.resizeOrigH = b.h;
+          state.resizeOrigDist = Math.hypot(p.x-selObj.x, p.y-selObj.y)||1;
+          state.resizeOrigSize = selObj.size;
+          state.resizeTargetIdx = state.selection[0];
+          state.dragMode="resize"; state.resizeHandle=hid;
+          render();
+          return;
+        }
+      }
+    }
     const idx = hitTest(p.x,p.y);
     if(idx>=0){
       if(!state.selection.includes(idx)){
@@ -1631,6 +1726,12 @@ function onPointerMove(e){
     return;
   }
 
+  if(state.dragMode==="resize"){
+    const obj = curPage().objects[state.resizeTargetIdx];
+    if(obj){ applyResize(obj, state.resizeHandle, p.x, p.y); render(); }
+    return;
+  }
+
   if(state.dragMode==="marquee"){
     state.marquee.x2=p.x; state.marquee.y2=p.y;
     const x1=Math.min(state.marquee.x1,state.marquee.x2), x2=Math.max(state.marquee.x1,state.marquee.x2);
@@ -1687,9 +1788,9 @@ function onPointerUp(e){
 
   if(state.dragMode==="pan"){ state.dragMode=null; return; }
 
-  if(state.dragMode==="move" || state.dragMode==="marquee"){
-    if(state.dragMode==="move") pushHistoryLight();
-    state.dragMode=null; state.marquee=null;
+  if(state.dragMode==="move" || state.dragMode==="marquee" || state.dragMode==="resize"){
+    if(state.dragMode==="move" || state.dragMode==="resize") pushHistoryLight();
+    state.dragMode=null; state.marquee=null; state.resizeAnchor=null;
     render(); return;
   }
 
