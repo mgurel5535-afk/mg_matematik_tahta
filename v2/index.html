@@ -671,6 +671,19 @@ function loadLocal(){
     if(data.pages && data.pages.length){
       state.pages = data.pages;
       $("#doc-title").value = data.title || "Başlıksız";
+      // Resim/PDF nesnelerinin _img'i (bir DOM elemanı) JSON'a kaydedilirken kaybolur;
+      // sayfa yeniden açıldığında kaydedilmiş _src'den Image'i yeniden oluştur,
+      // yoksa resim/PDF sayfaları yeniden yüklemeden sonra bozuk kalır.
+      state.pages.forEach(pg=>{
+        (pg.objects||[]).forEach(o=>{
+          if(o.type==="image" && o._src){
+            const im = new Image();
+            im.onload = ()=> renderAll();
+            im.src = o._src;
+            o._img = im;
+          }
+        });
+      });
     }
   }catch(e){}
 }
@@ -896,7 +909,7 @@ function drawObject(g, o){
     g.fillStyle=o.color; g.font = `${o.size*4+14}px "Segoe UI",Arial`;
     o.text.split("\n").forEach((line,i)=> g.fillText(line, o.x, o.y + i*(o.size*4+18)));
   } else if(o.type==="image"){
-    if(o._img) g.drawImage(o._img, o.x, o.y, o.w, o.h);
+    if(o._img && o._img.complete && o._img.naturalWidth>0) g.drawImage(o._img, o.x, o.y, o.w, o.h);
   }
   g.restore();
 }
@@ -2595,7 +2608,6 @@ function boot(){
   }
 }
 boot();
-
 })();
 </script>
 </body>

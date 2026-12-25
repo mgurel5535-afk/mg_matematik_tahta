@@ -2607,7 +2607,6 @@ function boot(){
     window.addEventListener("load", ()=> navigator.serviceWorker.register("sw.js").catch(()=>{}));
   }
 }
-window.__dbg = {state, getHandles, applyResize, getObjectBounds, curPage, canvas, toCanvasXY, pushHistory, undo, redo, render, hitTestHandle};
 boot();
 })();
 </script>
