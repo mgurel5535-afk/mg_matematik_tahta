@@ -130,6 +130,8 @@
   #curtain-overlay .curtain-handle{position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);width:70px;height:16px;background:var(--accent);border-radius:0 0 8px 8px;cursor:ns-resize;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;}
   #spot-overlay.show{display:block;pointer-events:auto;background:rgba(0,0,0,.82);}
   #spot-overlay .hole{position:absolute;border-radius:50%;box-shadow:0 0 0 9999px rgba(0,0,0,.82);background:transparent;}
+  .ov-close{position:absolute;top:14px;right:14px;z-index:160;width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.92);color:#15181f;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.35);}
+  .ov-close:hover{background:#fff;}
 
   /* measurement tools (ruler/protractor/set-square/compass) */
   .measure-tool{position:absolute;z-index:160;cursor:grab;filter:drop-shadow(0 6px 16px rgba(0,0,0,.35));}
@@ -426,8 +428,8 @@
       <div id="stage">
         <canvas id="board"></canvas>
       </div>
-      <div id="curtain-overlay"><div class="curtain-panel" style="height:40%;"><div class="curtain-handle">⣿</div></div></div>
-      <div id="spot-overlay"><div class="hole" style="width:260px;height:260px;left:50%;top:50%;margin-left:-130px;margin-top:-130px;"></div></div>
+      <div id="curtain-overlay"><div class="curtain-panel" style="height:40%;"><div class="curtain-handle">⣿</div></div><button class="ov-close" id="curtain-close" title="Perdeyi Kapat">✕</button></div>
+      <div id="spot-overlay"><div class="hole" style="width:260px;height:260px;left:50%;top:50%;margin-left:-130px;margin-top:-130px;"></div><button class="ov-close" id="spot-close" title="Spot Işığını Kapat">✕</button></div>
       <div id="zoomline">
         <button class="icon-btn" id="zoom-out" style="width:26px;height:26px;">−</button>
         <span id="zoom-label" style="font-size:12px;width:44px;text-align:center;">100%</span>
@@ -2242,6 +2244,8 @@ function toggleCurtain(){
   ov.classList.toggle("show");
   if(ov.classList.contains("show")) setupCurtainDrag();
 }
+$("#curtain-close").onclick = (e)=>{ e.stopPropagation(); toggleCurtain(); };
+$("#spot-close").onclick = (e)=>{ e.stopPropagation(); toggleSpotlight(); };
 function setupCurtainDrag(){
   const panel = $("#curtain-overlay .curtain-panel");
   const handle = $("#curtain-overlay .curtain-handle");
@@ -2268,9 +2272,14 @@ function setupSpotlightDrag(){
   function moveHole(x,y){
     const rect = ov.getBoundingClientRect();
     const r = hole.offsetWidth/2;
-    hole.style.left=(x-rect.left-r)+"px"; hole.style.top=(y-rect.top-r)+"px"; hole.style.marginLeft="0"; hole.style.marginTop="0";
+    // Dairenin tamamı her zaman görünür kalsın diye merkezi sınırlar içinde tutuyoruz —
+    // aksi halde sayfanın alt/üst/yan kenarına yaklaşınca dairenin bir kısmı kırpılıp kayboluyordu.
+    let left = x-rect.left-r, top = y-rect.top-r;
+    left = Math.max(0, Math.min(rect.width-2*r, left));
+    top = Math.max(0, Math.min(rect.height-2*r, top));
+    hole.style.left=left+"px"; hole.style.top=top+"px"; hole.style.marginLeft="0"; hole.style.marginTop="0";
   }
-  ov.onpointerdown=(e)=>{ dragging=true; moveHole(e.clientX,e.clientY); };
+  ov.onpointerdown=(e)=>{ if(e.target.closest(".ov-close")) return; dragging=true; moveHole(e.clientX,e.clientY); };
   ov.onpointermove=(e)=>{ if(dragging) moveHole(e.clientX,e.clientY); };
   window.addEventListener("pointerup",()=> dragging=false);
 }
