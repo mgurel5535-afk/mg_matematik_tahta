@@ -1644,6 +1644,7 @@ function onPointerDown(e){
           state.resizeOrigDist = Math.hypot(p.x-selObj.x, p.y-selObj.y)||1;
           state.resizeOrigSize = selObj.size;
           state.resizeTargetIdx = state.selection[0];
+          pushHistory();
           state.dragMode="resize"; state.resizeHandle=hid;
           render();
           return;
@@ -1657,6 +1658,7 @@ function onPointerDown(e){
       } else if(e.shiftKey){
         state.selection = state.selection.filter(i=>i!==idx);
       }
+      pushHistory();
       state.dragMode="move"; state.dragStart=p;
     } else {
       if(!e.shiftKey) clearSelection();
@@ -1789,7 +1791,6 @@ function onPointerUp(e){
   if(state.dragMode==="pan"){ state.dragMode=null; return; }
 
   if(state.dragMode==="move" || state.dragMode==="marquee" || state.dragMode==="resize"){
-    if(state.dragMode==="move" || state.dragMode==="resize") pushHistoryLight();
     state.dragMode=null; state.marquee=null; state.resizeAnchor=null;
     render(); return;
   }
