@@ -652,10 +652,12 @@ const ctx = canvas.getContext("2d");
 let canvasResFactor = 1;
 function syncCanvasResolution(){
   const dpr = Math.max(1, window.devicePixelRatio||1);
-  // Mevcut yakınlaştırmanın biraz ötesine kadar keskin kalsın diye küçük bir
-  // pay bırakıyoruz (pinch-zoom anlık olarak state.scale'in üstüne çıkabilir),
-  // ama bellek/performans için makul bir üst sınır (4x) koyuyoruz.
-  const factor = Math.min(4, Math.max(1, dpr * state.scale * 1.15));
+  // Tabletlerde (özellikle WebView içinde) bellek sınırlı olduğu için çok
+  // yüksek bir çarpan uygulamanın çökmesine yol açıyordu ("uygulama kapandı")
+  // — bu yüzden üst sınırı (2x) ve ek payı (1.15x yerine yok) daha
+  // muhafazakâr tuttuk; yine de eski sabit 1x'e göre belirgin şekilde daha
+  // keskin.
+  const factor = Math.min(2, Math.max(1, dpr * state.scale));
   if(Math.abs(factor-canvasResFactor) < 0.08) return; // gereksiz yeniden boyutlandırmayı atla
   canvasResFactor = factor;
   canvas.width = Math.round(PAGE_W*factor);
@@ -2344,16 +2346,23 @@ $("#fileinput").addEventListener("change", async (e)=>{
           const fitScale = Math.min(PAGE_W/baseVp.width, PAGE_H/baseVp.height);
           // render at a higher resolution than the fit size so the image stays sharp when
           // the user zooms/enlarges it later instead of getting blurry/pixelated ("bozulmasın").
-          // Tablet gibi yüksek yoğunluklu ekranlarda (devicePixelRatio>1) ve en yüksek
-          // yakınlaştırma seviyesinde de netliğini korusun diye ekran yoğunluğunu da
-          // hesaba katıyoruz (bkz. syncCanvasResolution).
-          const dprForPdf = Math.max(1, window.devicePixelRatio||1);
-          const renderScale = Math.min(6, fitScale*3*dprForPdf);
+          // ÖNEMLİ: burada aşırı büyük bir çarpan (ör. yüksek devicePixelRatio ile çarpmak)
+          // tabletlerde (özellikle WebView içinde, sınırlı bellekte) uygulamanın tamamen
+          // çökmesine yol açtı ("uygulama kapandı") — bu yüzden mutlak bir piksel üst
+          // sınırı (uzun kenar en fazla ~2200px) koyuyoruz, ekran yoğunluğuna göre
+          // sınırsız büyümesini engelliyoruz.
+          let renderScale = fitScale*3;
+          const longSide = Math.max(baseVp.width, baseVp.height)*renderScale;
+          const MAX_LONG_SIDE = 2200;
+          if(longSide > MAX_LONG_SIDE) renderScale *= MAX_LONG_SIDE/longSide;
           const vp = page.getViewport({scale:renderScale});
           const off = document.createElement("canvas");
           off.width=Math.ceil(vp.width); off.height=Math.ceil(vp.height);
           await page.render({canvasContext:off.getContext("2d"), viewport:vp}).promise;
-          const dataUrl = off.toDataURL("image/png");
+          // PNG, taranmış/fotoğrafik sayfa içerikleri için çok büyük base64 dizileri
+          // üretip belleği zorluyordu; JPEG (yüksek kalite) aynı görünümü çok daha az
+          // bellekle sağlıyor.
+          const dataUrl = off.toDataURL("image/jpeg", 0.88);
           const img = await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.src=dataUrl; });
           const w = baseVp.width*fitScale, h = baseVp.height*fitScale;
           const x = (PAGE_W-w)/2, y = (PAGE_H-h)/2;
