@@ -637,6 +637,33 @@ function curPage(){ return state.pages[state.pageIndex]; }
 /* ---------------- Canvas setup ---------------- */
 const canvas = $("#board");
 const ctx = canvas.getContext("2d");
+// Tuval her zaman PAGE_W x PAGE_H MANTIKSAL birimde çiziliyor (tüm nesne
+// koordinatları, dokunma/fare koordinat dönüşümü vb. bu uzayda). Ama eğer
+// tuvalin GERÇEK piksel çözünürlüğü (canvas.width/height) her zaman sabit
+// 1280x800 kalırsa, tablet gibi yüksek yoğunluklu (devicePixelRatio>1)
+// ekranlarda ve/veya yakınlaştırıldığında (#stage'e uygulanan CSS scale)
+// tarayıcı bu düşük çözünürlüklü bitmap'i büyütüp bulanık/pikselli
+// gösteriyordu ("büyütünce piksel dağılıyor"). Bunu önlemek için tuvalin
+// GERÇEK piksel çözünürlüğünü ekran yoğunluğuna ve mevcut yakınlaştırma
+// seviyesine göre artırıyoruz, CSS boyutunu (PAGE_W x PAGE_H) sabit
+// tutarak — böylece geri kalan tüm yerleşim/koordinat matematiği değişmeden
+// çalışmaya devam ediyor, sadece tuval içeriği daha yüksek yoğunlukta
+// (ctx.setTransform ile) çiziliyor.
+let canvasResFactor = 1;
+function syncCanvasResolution(){
+  const dpr = Math.max(1, window.devicePixelRatio||1);
+  // Mevcut yakınlaştırmanın biraz ötesine kadar keskin kalsın diye küçük bir
+  // pay bırakıyoruz (pinch-zoom anlık olarak state.scale'in üstüne çıkabilir),
+  // ama bellek/performans için makul bir üst sınır (4x) koyuyoruz.
+  const factor = Math.min(4, Math.max(1, dpr * state.scale * 1.15));
+  if(Math.abs(factor-canvasResFactor) < 0.08) return; // gereksiz yeniden boyutlandırmayı atla
+  canvasResFactor = factor;
+  canvas.width = Math.round(PAGE_W*factor);
+  canvas.height = Math.round(PAGE_H*factor);
+  canvas.style.width = PAGE_W+"px";
+  canvas.style.height = PAGE_H+"px";
+  ctx.setTransform(factor,0,0,factor,0,0);
+}
 canvas.width = PAGE_W; canvas.height = PAGE_H;
 const stage = $("#stage");
 const stageWrap = $("#stage-wrap");
@@ -651,6 +678,10 @@ function applyTransform(){
   stage.style.transform = `translate(${state.offsetX}px,${state.offsetY}px) scale(${state.scale})`;
   $("#zoom-label").textContent = Math.round(state.scale*100)+"%";
   $("#zoom-indicator").innerHTML = `🔍 %${Math.round(state.scale*100)} ⌄`;
+  const prevFactor = canvasResFactor;
+  syncCanvasResolution();
+  // canvas.width/height değiştiyse tuval otomatik temizlenir, yeniden çizmemiz gerekir
+  if(canvasResFactor!==prevFactor && typeof render==="function") render();
 }
 function fitToScreen(){
   const w = stageWrap.clientWidth-60, h = stageWrap.clientHeight-60;
@@ -2312,8 +2343,12 @@ $("#fileinput").addEventListener("change", async (e)=>{
           // distorting its aspect ratio (no stretch to fill — PDF stays "olduğu gibi")
           const fitScale = Math.min(PAGE_W/baseVp.width, PAGE_H/baseVp.height);
           // render at a higher resolution than the fit size so the image stays sharp when
-          // the user zooms/enlarges it later instead of getting blurry/pixelated ("bozulmasın")
-          const renderScale = fitScale*3;
+          // the user zooms/enlarges it later instead of getting blurry/pixelated ("bozulmasın").
+          // Tablet gibi yüksek yoğunluklu ekranlarda (devicePixelRatio>1) ve en yüksek
+          // yakınlaştırma seviyesinde de netliğini korusun diye ekran yoğunluğunu da
+          // hesaba katıyoruz (bkz. syncCanvasResolution).
+          const dprForPdf = Math.max(1, window.devicePixelRatio||1);
+          const renderScale = Math.min(6, fitScale*3*dprForPdf);
           const vp = page.getViewport({scale:renderScale});
           const off = document.createElement("canvas");
           off.width=Math.ceil(vp.width); off.height=Math.ceil(vp.height);
