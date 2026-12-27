@@ -887,7 +887,15 @@ function drawArrowhead(g,x,y,angle,size,color,lineW){
   // taban genişliği/uzunluk oranı ~0.46-0.48 (önceki 0.32 değerimiz referansa
   // göre çok daha dar/sivriydi — bu yüzden "daraltma" denemem tam tersi yönde
   // yanlıştı). Referansa göre düzelttim.
-  const backX = -size, halfW = size*0.46;
+  // Üçgenin tabanı ile çizginin bittiği yer tam olarak aynı noktada
+  // kesişiyordu; bu da anti-aliasing yüzünden aralarında ince bir "dikiş"
+  // (çizgi ile ok ucunun tam kaynaşmadığı bir çizgi/kenar) görünmesine yol
+  // açıyordu. Üçgenin tabanını çizginin üzerine birkaç piksel daha GÖMEREK
+  // (lineW ile orantılı bir fazlalıkla) ikisini görsel olarak kaynaştırıyoruz
+  // — ucun (tipX=0) konumu ve görünen ok şekli değişmiyor, sadece gizli
+  // arka kısmı çizginin altında biraz daha uzağa taşınıyor.
+  const overlap = Math.max(2, lineW*0.6);
+  const backX = -(size+overlap), halfW = size*0.46;
   g.fillStyle = color;
   g.beginPath();
   g.moveTo(0,0);
