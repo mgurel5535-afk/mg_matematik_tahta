@@ -883,12 +883,7 @@ function drawArrowhead(g,x,y,angle,size,color,lineW){
   // çizgi kalınlığı KADAR ileri taşıyorduk (tipX=capR), bu da ok ucunun
   // doğrunun gerçek bittiği noktanın biraz ÖNÜNDE durmasına, dolayısıyla
   // ikisinin hizasının tutmamasına yol açıyordu.
-  // İnce çizgiden (lineW) çok daha geniş bir üçgene (halfW*2) aniden geçmek,
-  // çizgi ile ok başının birbirinden "kopuk"/eklenmiş gibi görünmesine yol
-  // açan sert bir basamak oluşturuyordu. halfW'yi daha dar tutup çizginin
-  // kendi kalınlığına (lineW) göre de hafifçe ölçekleyerek bu geçişi
-  // yumuşattık — ok ucu artık çizginin devamı gibi akıyor.
-  const backX = -size, halfW = Math.max(lineW*0.9, size*0.20);
+  const backX = -size, halfW = size*0.32;
   g.fillStyle = color;
   g.beginPath();
   g.moveTo(0,0);
