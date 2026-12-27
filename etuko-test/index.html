@@ -2076,6 +2076,28 @@ function onPointerUp(e){
 
   if(state.activeStroke){
     const o = state.activeStroke;
+    // Parmak/kalem kaldırılırken (pointerup) tarayıcı/tablet bazen SON bir
+    // pointermove göndermeden doğrudan pointerup gönderiyor. Bu durumda
+    // şeklin uç noktası (x2,y2), son işlenen pointermove'daki konumda
+    // kalıyor — bu da gerçekte parmağın bırakıldığı yerin biraz GERİSİNDE
+    // oluyor (özellikle ok uçlu çizgilerde fark ediliyor: "ok, çizginin uç
+    // noktasının gerisinde" şikayeti). pointerup'ın KENDİ konumunu da
+    // pointermove ile birebir aynı mantıkla işleyip uç noktayı son bir kez
+    // daha günceliyoruz ki şekil tam parmağın bırakıldığı noktada bitsin.
+    if(e.clientX!=null && e.clientY!=null){
+      const pFinal = toCanvasXY(e.clientX,e.clientY);
+      if(o.type==="path" || o.type==="highlighter"){
+        const last=o.points[o.points.length-1];
+        if(!last || last.x!==pFinal.x || last.y!==pFinal.y) o.points.push(pFinal);
+      } else if(o.type==="line" || o.type==="rect" || o.type==="circle"){
+        o.x2=pFinal.x; o.y2=pFinal.y;
+      } else if(o.type==="angle"){
+        const d=Math.hypot(pFinal.x-o.cx, pFinal.y-o.cy);
+        const len=Math.max(40,d);
+        o.x2=pFinal.x; o.y2=pFinal.y;
+        o.x1=o.cx+len; o.y1=o.cy;
+      }
+    }
     // Çizgi/ışın/açı gibi sürükleme gerektiren bir araç sadece TIKLANIRSA
     // (sürüklenmeden bırakılırsa) sıfıra yakın boyutlu, görünmez bir çizgiyle
     // birlikte sadece ok ucundan ibaret bir "artık" şekil oluşuyordu — özellikle
