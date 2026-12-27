@@ -1886,6 +1886,23 @@ canvas.addEventListener("dblclick", (e)=>{
 });
 window.addEventListener("pointerup", onPointerUp);
 window.addEventListener("pointercancel", onPointerUp);
+// Bazı Android WebView sürümlerinde sentetik "pointerup" olayının
+// clientX/clientY'si parmağın GERÇEKTE bırakıldığı yeri değil, pointer
+// event katmanının ürettiği (bazen bayat/stale) bir konumu taşıyabiliyor.
+// Tarayıcının asıl dokunma olayı olan "touchend" ise changedTouches
+// içinde parmağın tam bırakıldığı yeri her zaman doğru verir. Bu yüzden
+// dokunmatik girişte pointerup'tan HEMEN ÖNCE gelen touchend'in konumunu
+// yakalayıp sakl1yoruz; onPointerUp bunu, kendi event'inin konumundan
+// daha güvenilir kabul edip önceliklendiriyor (çok kısa bir süre içinde
+// gelmişse).
+let lastTouchEndPoint = null;
+function captureTouchEnd(e){
+  const t = e.changedTouches && e.changedTouches[0];
+  if(!t) return;
+  lastTouchEndPoint = { x:t.clientX, y:t.clientY, t:performance.now() };
+}
+canvas.addEventListener("touchend", captureTouchEnd, {passive:true});
+window.addEventListener("touchend", captureTouchEnd, {passive:true});
 
 function onPointerDown(e){
   if(state.penOnly && e.pointerType==="touch") return;
@@ -2084,8 +2101,15 @@ function onPointerUp(e){
     // noktasının gerisinde" şikayeti). pointerup'ın KENDİ konumunu da
     // pointermove ile birebir aynı mantıkla işleyip uç noktayı son bir kez
     // daha günceliyoruz ki şekil tam parmağın bırakıldığı noktada bitsin.
-    if(e.clientX!=null && e.clientY!=null){
-      const pFinal = toCanvasXY(e.clientX,e.clientY);
+    // Dokunmatik girişte, az önce yakalanmış (son ~400ms içindeki) bir
+    // touchend konumu varsa, bunu pointerup'ın kendi (bazı WebView'lerde
+    // güvenilmeyen) konumuna TERCİH ediyoruz.
+    let finalClientX = e.clientX, finalClientY = e.clientY;
+    if(e.pointerType==="touch" && lastTouchEndPoint && (performance.now()-lastTouchEndPoint.t) < 400){
+      finalClientX = lastTouchEndPoint.x; finalClientY = lastTouchEndPoint.y;
+    }
+    if(finalClientX!=null && finalClientY!=null){
+      const pFinal = toCanvasXY(finalClientX,finalClientY);
       if(o.type==="path" || o.type==="highlighter"){
         const last=o.points[o.points.length-1];
         if(!last || last.x!==pFinal.x || last.y!==pFinal.y) o.points.push(pFinal);
