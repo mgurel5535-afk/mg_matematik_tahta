@@ -883,7 +883,11 @@ function drawArrowhead(g,x,y,angle,size,color,lineW){
   // çizgi kalınlığı KADAR ileri taşıyorduk (tipX=capR), bu da ok ucunun
   // doğrunun gerçek bittiği noktanın biraz ÖNÜNDE durmasına, dolayısıyla
   // ikisinin hizasının tutmamasına yol açıyordu.
-  const backX = -size, halfW = size*0.32;
+  // Kullanıcının gönderdiği referans görseldeki ok ucunu piksel piksel ölçtüm:
+  // taban genişliği/uzunluk oranı ~0.46-0.48 (önceki 0.32 değerimiz referansa
+  // göre çok daha dar/sivriydi — bu yüzden "daraltma" denemem tam tersi yönde
+  // yanlıştı). Referansa göre düzelttim.
+  const backX = -size, halfW = size*0.46;
   g.fillStyle = color;
   g.beginPath();
   g.moveTo(0,0);
