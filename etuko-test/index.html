@@ -1050,13 +1050,21 @@ function drawObject(g, o){
       drawArrowhead(g,dx1,dy1, ang1, headLen, o.color, o.size);
     }
   } else if(o.type==="angle"){
-    // Her iki uçta da ok ucu var; yuvarlak (round) uç üçgenin tam ucundan
-    // taşıp hizayı bozuyordu, bu yüzden düz (butt) uç kullanıyoruz.
-    g.strokeStyle=o.color; g.lineWidth=o.size; g.lineCap="butt";
-    g.beginPath(); g.moveTo(o.x1,o.y1); g.lineTo(o.cx,o.cy); g.lineTo(o.x2,o.y2); g.stroke();
     const v1x=o.x1-o.cx, v1y=o.y1-o.cy, v2x=o.x2-o.cx, v2y=o.y2-o.cy;
     const len1=Math.hypot(v1x,v1y), len2=Math.hypot(v2x,v2y);
     const ang1=Math.atan2(v1y,v1x), ang2=Math.atan2(v2y,v2x);
+    // Işın çok kısaysa ok ucu köşeyi (vertex) geçip karşı ışına taşmasın diye
+    // her ışının kendi uzunluğuyla sınırlıyoruz.
+    const headLenBase=Math.max(16,o.size*3.2+8);
+    const headLen1=Math.min(headLenBase, Math.max(6, len1*0.6));
+    const headLen2=Math.min(headLenBase, Math.max(6, len2*0.6));
+    // Gövdeyi (satırlardaki "line" düzeltmesiyle aynı mantık) ok uçlarının
+    // tepesine değil, tabanına kadar çiziyoruz — yoksa sabit kalınlıktaki
+    // gövde, sivrilen üçgenin kenarlarından taşar.
+    const end1x=o.x1-Math.cos(ang1)*headLen1, end1y=o.y1-Math.sin(ang1)*headLen1;
+    const end2x=o.x2-Math.cos(ang2)*headLen2, end2y=o.y2-Math.sin(ang2)*headLen2;
+    g.strokeStyle=o.color; g.lineWidth=o.size; g.lineCap="butt";
+    g.beginPath(); g.moveTo(end1x,end1y); g.lineTo(o.cx,o.cy); g.lineTo(end2x,end2y); g.stroke();
     // Ölçüm yayını her zaman iki ışın arasındaki KISA yoldan çiziyoruz —
     // eskiden yön her zaman aynı taraftan çizildiği için bazen neredeyse
     // tam bir daire gibi görünen, ters/uzun bir yay oluşuyordu.
@@ -1065,11 +1073,6 @@ function drawObject(g, o){
     while(arcDiff>Math.PI) arcDiff-=Math.PI*2;
     g.beginPath(); g.arc(o.cx,o.cy,30, ang1, ang2, arcDiff<0);
     g.strokeStyle=o.color; g.lineWidth=1.5; g.stroke();
-    // Işın çok kısaysa ok ucu köşeyi (vertex) geçip karşı ışına taşmasın diye
-    // her ışının kendi uzunluğuyla sınırlıyoruz.
-    const headLenBase=Math.max(16,o.size*3.2+8);
-    const headLen1=Math.min(headLenBase, Math.max(6, len1*0.6));
-    const headLen2=Math.min(headLenBase, Math.max(6, len2*0.6));
     drawArrowhead(g,o.x1,o.y1, Math.atan2(o.y1-o.cy,o.x1-o.cx), headLen1, o.color, o.size);
     drawArrowhead(g,o.x2,o.y2, Math.atan2(o.y2-o.cy,o.x2-o.cx), headLen2, o.color, o.size);
     // Açının kaç derece olduğunu gösteren etiket
@@ -1120,10 +1123,13 @@ function drawObject(g, o){
 function drawCoord(g,o){
   const s=o.unit||NUMBERLINE_UNIT, hx=o.halfX||7, hy=o.halfY||5;
   const xL=o.cx-s*hx, xR=o.cx+s*hx, yT=o.cy-s*hy, yB=o.cy+s*hy;
-  g.strokeStyle=o.color; g.lineWidth=Math.max(1.2,o.size*0.4);
-  g.beginPath(); g.moveTo(xL,o.cy); g.lineTo(xR,o.cy); g.moveTo(o.cx,yT); g.lineTo(o.cx,yB); g.stroke();
   const headLen=Math.max(16,(o.size||4)*3.2+8);
   const axisLW=Math.max(1.2,o.size*0.4);
+  // Gövdeyi ok uçlarının tepesine değil tabanına kadar çiziyoruz (bkz. "line"
+  // tipi için aynı düzeltmenin açıklaması) — yoksa ince eksen çizgisi,
+  // sivrilen ok üçgeninin kenarlarından taşar.
+  g.strokeStyle=o.color; g.lineWidth=axisLW;
+  g.beginPath(); g.moveTo(xL+headLen,o.cy); g.lineTo(xR-headLen,o.cy); g.moveTo(o.cx,yT+headLen); g.lineTo(o.cx,yB-headLen); g.stroke();
   drawArrowhead(g,xR,o.cy,0,headLen,o.color,axisLW);
   drawArrowhead(g,xL,o.cy,Math.PI,headLen,o.color,axisLW);
   drawArrowhead(g,o.cx,yT,-Math.PI/2,headLen,o.color,axisLW);
@@ -1139,10 +1145,11 @@ function drawCoord(g,o){
 function drawNumberline(g,o){
   const s=o.unit||NUMBERLINE_UNIT, half=o.half||8;
   const xL=o.cx-s*half, xR=o.cx+s*half;
-  g.strokeStyle=o.color; g.lineWidth=Math.max(1.2,o.size*0.4);
-  g.beginPath(); g.moveTo(xL,o.cy); g.lineTo(xR,o.cy); g.stroke();
   const headLen=Math.max(16,(o.size||4)*3.2+8);
   const axisLW=Math.max(1.2,o.size*0.4);
+  // Gövdeyi ok uçlarının tabanına kadar çiz (bkz. "line" tipi düzeltmesi).
+  g.strokeStyle=o.color; g.lineWidth=axisLW;
+  g.beginPath(); g.moveTo(xL+headLen,o.cy); g.lineTo(xR-headLen,o.cy); g.stroke();
   drawArrowhead(g,xR,o.cy,0,headLen,o.color,axisLW);
   drawArrowhead(g,xL,o.cy,Math.PI,headLen,o.color,axisLW);
   g.font="12px Arial"; g.fillStyle=o.color; g.textAlign="center";
