@@ -887,15 +887,11 @@ function drawArrowhead(g,x,y,angle,size,color,lineW){
   // taban genişliği/uzunluk oranı ~0.46-0.48 (önceki 0.32 değerimiz referansa
   // göre çok daha dar/sivriydi — bu yüzden "daraltma" denemem tam tersi yönde
   // yanlıştı). Referansa göre düzelttim.
-  // Üçgenin tabanı ile çizginin bittiği yer tam olarak aynı noktada
-  // kesişiyordu; bu da anti-aliasing yüzünden aralarında ince bir "dikiş"
-  // (çizgi ile ok ucunun tam kaynaşmadığı bir çizgi/kenar) görünmesine yol
-  // açıyordu. Üçgenin tabanını çizginin üzerine birkaç piksel daha GÖMEREK
-  // (lineW ile orantılı bir fazlalıkla) ikisini görsel olarak kaynaştırıyoruz
-  // — ucun (tipX=0) konumu ve görünen ok şekli değişmiyor, sadece gizli
-  // arka kısmı çizginin altında biraz daha uzağa taşınıyor.
-  const overlap = Math.max(2, lineW*0.6);
-  const backX = -(size+overlap), halfW = size*0.46;
+  // ÖNEMLİ: gövde artık (drawObject içinde) tam olarak bu üçgenin tabanına
+  // (yani buradaki backX=-size noktasına) kadar çiziliyor — ne daha azına
+  // ne daha fazlasına. Böylece gövde ile üçgen tam olarak aynı noktada,
+  // hiçbir boşluk ve hiçbir taşma olmadan birleşiyor.
+  const backX = -size, halfW = size*0.46;
   g.fillStyle = color;
   g.beginPath();
   g.moveTo(0,0);
@@ -1023,48 +1019,35 @@ function drawObject(g, o){
     // ama çizgi tam olarak tutup bırakılan yerde bitiyor ("bıraktığım yerde kalsın").
     const dx1=o.x1,dy1=o.y1,dx2=o.x2,dy2=o.y2;
     const hasHead = variant==="ray" || variant==="infline";
-    // Ok ucu olan taraflarda yuvarlak (round) uç, ok üçgeninin tam ucundan
-    // biraz TAŞIP ok ile doğrunun hizasını bozuyordu — ok içeren uçlarda
-    // düz (butt) uç kullanıyoruz ki üçgen tam çizginin bittiği yerde başlasın.
-    // Kullanıcının önerisi: ok ucu olan çizgilerde gövdeyi ok ucuna göre
-    // biraz daha İNCE çiziyoruz. Böylece gövde ile ok ucunun tabanı
-    // arasındaki olası küçük hizasızlık/dikiş, zaten çok daha geniş olan
-    // ok ucunun içine rahatça gömülüp fark edilmez oluyor (ok ucunun
-    // kendi boyu/genişliği hiç değişmiyor — sadece gövde inceliyor).
-    const shaftW = hasHead ? o.size*0.8 : o.size;
-    g.strokeStyle=o.color; g.lineWidth=shaftW; g.lineCap=(o.dashed||hasHead)?"butt":"round";
-    if(o.dashed) g.setLineDash([Math.max(6,o.size*1.6), Math.max(5,o.size*1.3)]);
-    g.beginPath(); g.moveTo(dx1,dy1); g.lineTo(dx2,dy2); g.stroke();
-    g.setLineDash([]);
+    const shaftW = o.size;
     let headLen=Math.max(16,o.size*3.2+8);
     // Çizgi kısaysa ok ucu çizginin TAMAMINI yutup iki ucun birbirine
-    // kenetlenmesine (kelebek/fiyonk görünümüne) yol açıyordu — bu da ok
-    // ucunun doğrunun gerçek ucunda değil, havada bir şekil gibi durmasına
-    // sebep oluyordu. Ok ucunu çizginin uzunluğuyla sınırlıyoruz ki çizgi
-    // her zaman görünür kalsın ve ok tam ucunda dursun.
+    // kenetlenmesine (kelebek/fiyonk görünümüne) yol açıyordu. Ok ucunu
+    // çizginin uzunluğuyla sınırlıyoruz ki çizgi her zaman görünür kalsın.
     const segLen=Math.hypot(dx2-dx1,dy2-dy1);
     if(variant==="infline") headLen=Math.min(headLen, Math.max(6, segLen*0.42));
     else if(variant==="ray") headLen=Math.min(headLen, Math.max(6, segLen*0.6));
-    // Kesikli çizgide son "boşluk" (dash gap) tam ok ucuna denk gelirse ok
-    // çizgiden kopuk duruyordu. Ok ucunun hemen altındaki kısmı her zaman
-    // DÜZ (kesiksiz) bir köprü ile tekrar çiziyoruz ki ok, çizgiye nerede
-    // bittiği fark etmeksizin kesintisiz bağlı görünsün.
-    if(o.dashed && (variant==="ray" || variant==="infline")){
-      g.strokeStyle=o.color; g.lineWidth=shaftW; g.lineCap="butt";
-      if(variant==="ray" || variant==="infline"){
-        const ang2b=Math.atan2(o.y2-o.y1,o.x2-o.x1);
-        g.beginPath(); g.moveTo(dx2-Math.cos(ang2b)*headLen, dy2-Math.sin(ang2b)*headLen); g.lineTo(dx2,dy2); g.stroke();
-      }
-      if(variant==="infline"){
-        const ang1b=Math.atan2(o.y1-o.y2,o.x1-o.x2);
-        g.beginPath(); g.moveTo(dx1-Math.cos(ang1b)*headLen, dy1-Math.sin(ang1b)*headLen); g.lineTo(dx1,dy1); g.stroke();
-      }
-    }
+    const ang2=Math.atan2(dy2-dy1,dx2-dx1), ang1=ang2+Math.PI;
+    // ÖNEMLİ: gövdeyi ucun KENDİSİNE (dx2,dy2) kadar değil, ok üçgeninin
+    // TABANINA kadar çiziyoruz. Üçgen uca doğru sivrilip genişliği sıfıra
+    // indiği için, gövde tam uca kadar çizilirse sabit kalınlıklı gövde,
+    // incelen üçgenin kenarlarından TAŞIP ucun hemen gerisinde ince bir
+    // "çıkıntı/pürüz" gibi görünüyordu ("ince çizgi ok ucunun önünden
+    // taşıp devam ediyor" şikayeti tam olarak buydu). Üçgenin tabanı zaten
+    // gövdeden çok daha geniş olduğu için, gövdeyi oraya kadar çizmek hem
+    // bu çıkıntıyı ortadan kaldırıyor hem de gövde ile üçgen arasında
+    // hiçbir boşluk/dikiş bırakmıyor (ikisi tam aynı noktada buluşuyor).
+    const shaftEnd2 = hasHead ? {x: dx2-Math.cos(ang2)*headLen, y: dy2-Math.sin(ang2)*headLen} : {x:dx2,y:dy2};
+    const shaftEnd1 = (variant==="infline") ? {x: dx1-Math.cos(ang1)*headLen, y: dy1-Math.sin(ang1)*headLen} : {x:dx1,y:dy1};
+    g.strokeStyle=o.color; g.lineWidth=shaftW; g.lineCap=(o.dashed||hasHead)?"butt":"round";
+    if(o.dashed) g.setLineDash([Math.max(6,o.size*1.6), Math.max(5,o.size*1.3)]);
+    g.beginPath(); g.moveTo(shaftEnd1.x,shaftEnd1.y); g.lineTo(shaftEnd2.x,shaftEnd2.y); g.stroke();
+    g.setLineDash([]);
     if(variant==="ray" || variant==="infline"){
-      drawArrowhead(g,dx2,dy2, Math.atan2(o.y2-o.y1,o.x2-o.x1), headLen, o.color, o.size);
+      drawArrowhead(g,dx2,dy2, ang2, headLen, o.color, o.size);
     }
     if(variant==="infline"){
-      drawArrowhead(g,dx1,dy1, Math.atan2(o.y1-o.y2,o.x1-o.x2), headLen, o.color, o.size);
+      drawArrowhead(g,dx1,dy1, ang1, headLen, o.color, o.size);
     }
   } else if(o.type==="angle"){
     // Her iki uçta da ok ucu var; yuvarlak (round) uç üçgenin tam ucundan
