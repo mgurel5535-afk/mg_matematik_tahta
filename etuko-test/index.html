@@ -1517,36 +1517,38 @@ function hingeModelScreenFaces(model, t){
   });
 }
 
-/* ---- silindir: yan yüzey gerçek "şeridi daireye sarma" formülüyle ---- */
+/* ---- silindir: yan yüzey ---- Önceki sürüm yan yüzeyi gerçek "şeridi
+   daireye sarma" formülüyle (3B'de tam bir daire) kuruyordu; ama bu daire
+   TAM kapandığında (t=0, Theta=2π) üst halka ile alt halkanın HER İKİSİ de
+   birer TAM (360°) çember oluyor ve ekrana aktarılan iki tam çember + bunları
+   birleştiren bir çizgi, görünürde "üç ayrı daire" gibi (kapanmamış/bozuk)
+   görünüyordu — gerçek bir boru değil, iki tam halkanın art arda çizilmiş
+   hâli. Koni yüzeyinde zaten işe yarayan basit yaklaşım burada da kullanıldı:
+   katlı (3B ikon) hâli ile açık (düz dikdörtgen şerit) hâli arasında köşe
+   köşe ara değer — şekil her zaman klasik "iki elips + iki dikey kenar"
+   silindir görünümünden düz şeride doğru pürüzsüzce geçiyor. ---- */
 function cylinderCapFaces(s){
   const K=36, rx=s*0.75, ry=s*0.26, topY=-s*0.85, botY=s*0.85;
   const H=botY-topY, circumference=2*Math.PI*rx;
   const topF=[],botF=[]; for(let k=0;k<=K;k++){ const a=-Math.PI+k*(2*Math.PI/K); topF.push([rx*Math.cos(a), topY+ry*Math.sin(a)]); botF.push([rx*Math.cos(a), botY+ry*Math.sin(a)]); }
   const netTopCy=topY-rx-s*0.3, netBotCy=topY+H+rx+s*0.3;
   const topCapN=[],botCapN=[]; for(let k=0;k<=K;k++){ const a=-Math.PI+k*(2*Math.PI/K); topCapN.push([rx*Math.cos(a), netTopCy+rx*Math.sin(a)]); botCapN.push([rx*Math.cos(a), netBotCy+rx*Math.sin(a)]); }
-  return {K, rx, ry, topY, botY, H, circumference, topF, botF, topCapN, botCapN};
-}
-function cylinderStripPoint(sPos, C, Theta){
-  if(Math.abs(Theta)<1e-5) return [sPos, 0];
-  const R=C/Theta, th=(sPos/C)*Theta;
-  return [R*Math.sin(th), R*(1-Math.cos(th))];
+  return {K, rx, ry, topY, botY, H, circumference, topF, botF, topCapN, botCapN, netTopCy, netBotCy};
 }
 function cylinderScreenFaces(s, t){
   const g=cylinderCapFaces(s), et=easeInOutCubic(Math.max(0,Math.min(1,t)));
-  const Theta=2*Math.PI*(1-et);
-  const lateral=[];
-  for(let k=0;k<=g.K;k++){
-    const sPos=k*(g.circumference/g.K)-g.circumference/2;
-    const [v,w]=cylinderStripPoint(sPos, g.circumference, Theta);
-    lateral.push(projectOblique([v, g.topY, w]));
-  }
-  for(let k=g.K;k>=0;k--){
-    const sPos=k*(g.circumference/g.K)-g.circumference/2;
-    const [v,w]=cylinderStripPoint(sPos, g.circumference, Theta);
-    lateral.push(projectOblique([v, g.topY+g.H, w]));
-  }
-  const topCap=g.topF.map((p,k)=>[ulerp(g.topCapN[k][0],p[0],et), ulerp(g.topCapN[k][1],p[1],et)]);
-  const botCap=g.botF.map((p,k)=>[ulerp(g.botCapN[k][0],p[0],et), ulerp(g.botCapN[k][1],p[1],et)]);
+  const halfC=g.circumference/2;
+  const netTop=g.netTopCy+g.rx, netBot=g.netBotCy-g.rx;
+  const foldedLateral=[[-g.rx,g.topY],[g.rx,g.topY],[g.rx,g.botY],[-g.rx,g.botY]];
+  const netLateral=[[-halfC,netTop],[halfC,netTop],[halfC,netBot],[-halfC,netBot]];
+  const lateral=foldedLateral.map((p,k)=>[ulerp(p[0],netLateral[k][0],et), ulerp(p[1],netLateral[k][1],et)]);
+  // ÖNEMLİ: a=katlı(ikon,p), b=açık/net(topCapN) olmalı ki t=0'da (et=0)
+  // kapak KATLI/KAPALI konumda (p) olsun — ters sırayla (önceki hâli) t=0'da
+  // kapaklar NET (açık) konumda kalıyor, bu da aynı anda t=0'da KATLI
+  // konumda olan şerit (lateral) ile uyuşmayıp kapakların şeritten kopuk/
+  // uzakta görünmesine yol açıyordu.
+  const topCap=g.topF.map((p,k)=>[ulerp(p[0],g.topCapN[k][0],et), ulerp(p[1],g.topCapN[k][1],et)]);
+  const botCap=g.botF.map((p,k)=>[ulerp(p[0],g.botCapN[k][0],et), ulerp(p[1],g.botCapN[k][1],et)]);
   return [lateral, topCap, botCap];
 }
 
