@@ -1567,7 +1567,14 @@ function buildConeFaces(s){
   const netApex=[0,-L*0.15];
   const netBase=[]; for(let k=0;k<=Kh;k++){ const ang=-totalAngle/2+k*(totalAngle/Kh); netBase.push([netApex[0]+L*Math.sin(ang), netApex[1]+L*Math.cos(ang)]); }
   const lateralNet=[netApex, ...netBase];
-  const netCircleCy=netApex[1]+L+s*0.35;
+  // ÖNEMLİ: dairenin merkezi, sektörün en alt noktasına (netApex[1]+L) göre
+  // sadece SABİT bir pay (s*0.35) kadar aşağıda konumlandırılıyordu — ama
+  // dairenin kendi YARIÇAPI (rx=0.78s) bu paydan büyük olduğu için daire
+  // yukarı doğru sektörün içine taşıp onunla ÇAKIŞIYORDU (uç uca değmek
+  // yerine üst üste biniyordu). Doğrusu: merkez = sektörün alt ucu + dairenin
+  // kendi yarıçapı (+ küçük bir boşluk payı) olmalı ki daire tam sektörün
+  // alt ucuna DOKUNSUN, üzerine binmesin.
+  const netCircleCy=netApex[1]+L+rx+s*0.12;
   const baseNcirc=[]; for(let k=0;k<=K;k++){ const a=-Math.PI+k*(2*Math.PI/K); baseNcirc.push([rx*Math.cos(a), netCircleCy+rx*Math.sin(a)]); }
   return {folded:[lateralFolded, baseF], net:[lateralNet, baseNcirc]};
 }
