@@ -1347,7 +1347,10 @@ const UNFOLD_KINDS = ["cube","cuboid","sqprism","triprism","sqpyramid","rectpyra
 const UNFOLD_ICONS = {cube:"🧊",cuboid:"📦",sqprism:"🧱",triprism:"🔺",sqpyramid:"⛰️",rectpyramid:"📐",tripyramid:"🔻",tetrahedron:"🔻",cylinder:"🥫",cone:"🍦"};
 function easeInOutCubic(t){ return t<0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2; }
 function ulerp(a,b,t){ return a+(b-a)*t; }
-const UNFOLD_KX=0.5, UNFOLD_KY=-0.35; // eğik (oblique) izdüşüm eğimi — mevcut 3B ikonlarla aynı stil
+// Piramitlerde tepe noktasının gerçekten tabanın ÜSTÜNE çıkması (aksi halde
+// "kapanmamış/düz" görünüyor) için dikey eğim belirgin şekilde güçlü tutulur;
+// yatay eğim ise fazla çarpıtmasın diye görece küçük tutulur.
+const UNFOLD_KX=0.25, UNFOLD_KY=-0.95; // eğik (oblique) izdüşüm eğimi
 
 /* ---- küçük 3B vektör/matris yardımcıları (sadece menteşe motoru için) ---- */
 function v3sub(a,b){ return [a[0]-b[0], a[1]-b[1], (a[2]||0)-(b[2]||0)]; }
@@ -1423,7 +1426,12 @@ function buildPrismHingeModel(F, trueDepth){
   }
   const rightAngle=Math.PI/2;
   faces.push({flat:frontNet, parent:0, hingeIdx:[0,1], angleFn:(t)=>rightAngle*(1-easeInOutCubic(t))});
-  faces.push({flat:backNet, parent:n-1, hingeIdx:[0,1], angleFn:(t)=>rightAngle*(1-easeInOutCubic(t))});
+  // ÖNEMLİ: backNet, rigidEdgeTo(F,n-1,0,...) ile oluşturulduğu için F'in
+  // KENDİ indeksleme sırasını korur — ortak kenar backNet'in 0. ve (n-1).
+  // noktalarıdır (frontNet'teki gibi 0 ve 1 değil!). Yanlış indeks
+  // kullanmak, arka kapağın yanlış kenardan "menteşelenmesine" ve dönüşün
+  // şeklin dışına doğru savrulmasına yol açıyordu.
+  faces.push({flat:backNet, parent:n-1, hingeIdx:[0,n-1], angleFn:(t)=>rightAngle*(1-easeInOutCubic(t))});
   return faces;
 }
 function buildPyramidHingeModel(trueBase, slantLen){
@@ -1441,7 +1449,11 @@ function buildPyramidHingeModel(trueBase, slantLen){
     const apexFlat=[mx+nx*h, my+ny*h];
     const cosBeta=Math.max(-1,Math.min(1,-ap/h));
     const beta=Math.acos(cosBeta); // düzden gerçek 3B katlama açısı
-    faces.push({flat:[p0.slice(),p1.slice(),apexFlat], parent:0, hingeIdx:[0,1], angleFn:(t)=>beta*(1-easeInOutCubic(t))});
+    // ÖNEMLİ: menteşe ekseninin (â×n̂) yönü bu kurulumda tepe noktasını
+    // yukarı değil AŞAĞI (negatif Z) yönünde kaldırıyor — açı negatiflenerek
+    // dönüş yönü tersine çevrilir ki tepe noktası gerçekten yukarı kalksın
+    // (bu düzeltme olmadan piramit "kapanmıyor", düz/basık görünüyordu).
+    faces.push({flat:[p0.slice(),p1.slice(),apexFlat], parent:0, hingeIdx:[0,1], angleFn:(t)=>-beta*(1-easeInOutCubic(t))});
   }
   return faces;
 }
