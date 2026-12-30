@@ -1425,13 +1425,20 @@ function buildPrismHingeModel(F, trueDepth){
     faces.push({flat:stripFlat[i], parent:i-1, hingeIdx:[0,3], angleFn:(t)=>rot*(1-easeInOutCubic(t))});
   }
   const rightAngle=Math.PI/2;
-  faces.push({flat:frontNet, parent:0, hingeIdx:[0,1], angleFn:(t)=>rightAngle*(1-easeInOutCubic(t))});
-  // ÖNEMLİ: backNet, rigidEdgeTo(F,n-1,0,...) ile oluşturulduğu için F'in
-  // KENDİ indeksleme sırasını korur — ortak kenar backNet'in 0. ve (n-1).
-  // noktalarıdır (frontNet'teki gibi 0 ve 1 değil!). Yanlış indeks
-  // kullanmak, arka kapağın yanlış kenardan "menteşelenmesine" ve dönüşün
-  // şeklin dışına doğru savrulmasına yol açıyordu.
-  faces.push({flat:backNet, parent:n-1, hingeIdx:[0,n-1], angleFn:(t)=>rightAngle*(1-easeInOutCubic(t))});
+  // ÖNEMLİ: açı burada NEGATİF (-rightAngle) kullanılıyor. Pozitif işaretle
+  // (ilk denemede olduğu gibi) her iki kapak da menteşe ekseni etrafında
+  // kutunun DIŞINA doğru katlanıyor (sanki kutu "ters" açılıyormuş gibi) —
+  // sonuçta yan yüzeyler kapanmış bir kutu oluştursa bile kapaklar kutunun
+  // içini kapatmak yerine dışarı doğru uzanıyor ve şekil "kapanmamış/açık"
+  // görünüyordu. Açıyı negatifleyerek dönüş yönü ters çevrildi ki kapaklar
+  // gerçekten kutunun iki ucunu kapatsın (3B koordinatlarla doğrulandı:
+  // negatiften önce kapak köşeleri kutunun gerçek x/z aralığının dışına
+  // taşıyordu, negatiften sonra tam kutunun diğer yüzleriyle örtüşüyor).
+  faces.push({flat:frontNet, parent:0, hingeIdx:[0,1], angleFn:(t)=>(-rightAngle)*(1-easeInOutCubic(t))});
+  // backNet, rigidEdgeTo(F,n-1,0,...) ile oluşturulduğu için F'in KENDİ
+  // indeksleme sırasını korur — ortak kenar backNet'in 0. ve (n-1).
+  // noktalarıdır (frontNet'teki gibi 0 ve 1 değil!).
+  faces.push({flat:backNet, parent:n-1, hingeIdx:[0,n-1], angleFn:(t)=>(-rightAngle)*(1-easeInOutCubic(t))});
   return faces;
 }
 function buildPyramidHingeModel(trueBase, slantLen){
