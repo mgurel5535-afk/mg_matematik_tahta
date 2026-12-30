@@ -1510,15 +1510,36 @@ function cancelUnfoldAnim(){
   if(state.unfold.raf) cancelAnimationFrame(state.unfold.raf);
   state.unfold.raf=null; state.unfold.playing=false;
 }
+/* Açınımların (özellikle küpün) taban boyutuyla (s=70) tuvale sığmadığı
+   durumlar oluyordu (örn. küpün açınımı 420px yüksekliğe çıkarken tuval
+   400px). Bunu şekle özgü sabitlerle uğraşmak yerine kalıcı olarak çözmek
+   için: her şeklin katlı VE açınmış hallerinin TAMAMINI kapsayan ortak
+   bir sınır kutusu hesaplanır, tuvale (kenar boşluğuyla) tam sığacak
+   ölçek bulunur ve o ölçek animasyon boyunca (katlıdan açınıma kadar)
+   SABİT tutulur — böylece hem hiçbir şekil taşmaz/kırpılmaz hem de şekil
+   animasyon sırasında aniden büyüyüp küçülmüş gibi görünmez. */
+function unfoldFitScale(folded,net,canvasW,canvasH,pad){
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  function scan(faces){ faces.forEach(f=>f.forEach(([x,y])=>{ if(x<minX)minX=x; if(x>maxX)maxX=x; if(y<minY)minY=y; if(y>maxY)maxY=y; })); }
+  scan(folded); scan(net);
+  const w=Math.max(1,maxX-minX), h=Math.max(1,maxY-minY);
+  const cx=(minX+maxX)/2, cy=(minY+maxY)/2;
+  const scale=Math.min((canvasW-pad*2)/w, (canvasH-pad*2)/h);
+  return {scale, cx, cy};
+}
 function drawUnfoldAt(t){
   const canvas=$("#unfold-canvas"); if(!canvas) return;
   const ctx=canvas.getContext("2d");
   ctx.clearRect(0,0,canvas.width,canvas.height);
   const {folded,net}=buildUnfoldFaces(state.unfold.kind,70);
   const et=easeInOutCubic(Math.max(0,Math.min(1,t)));
+  const fit=unfoldFitScale(folded,net,canvas.width,canvas.height,14);
   ctx.save();
   ctx.translate(canvas.width/2, canvas.height/2);
+  ctx.scale(fit.scale, fit.scale);
+  ctx.translate(-fit.cx, -fit.cy);
   const color = state.color || "#15181f";
+  ctx.lineWidth = 1.6/fit.scale;
   folded.forEach((fPts,i)=>{
     const nPts=net[i];
     if(!nPts || nPts.length!==fPts.length) return;
@@ -1527,7 +1548,7 @@ function drawUnfoldAt(t){
     for(let k=1;k<pts.length;k++) ctx.lineTo(pts[k][0],pts[k][1]);
     ctx.closePath();
     ctx.fillStyle = color+"22"; ctx.fill();
-    ctx.strokeStyle = color; ctx.lineWidth=1.6; ctx.stroke();
+    ctx.strokeStyle = color; ctx.stroke();
   });
   ctx.restore();
 }
