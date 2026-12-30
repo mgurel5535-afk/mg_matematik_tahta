@@ -1342,7 +1342,7 @@ function ulerp(a,b,t){ return a+(b-a)*t; }
    derinlik vektörü. Açınımda yan yüzler yatay bir şerit gibi art arda
    dizilir; ön ve arka yüzler şeridin iki ucuna, ortak kenarları tam
    çakışacak şekilde (rijit dönüşümle) eklenir. */
-function unrollPrism(F, d){
+function unrollPrism(F, d, trueDepth){
   const n=F.length;
   const B=F.map(p=>[p[0]+d[0], p[1]+d[1]]);
   const folded=[F.map(p=>p.slice())];
@@ -1350,7 +1350,13 @@ function unrollPrism(F, d){
   folded.push(B.map(p=>p.slice()));
 
   const elens=[]; for(let i=0;i<n;i++){ const j=(i+1)%n; elens.push(Math.hypot(F[j][0]-F[i][0],F[j][1]-F[i][1])); }
-  const depthLen=Math.hypot(d[0],d[1]);
+  // ÖNEMLİ: 3B görünümdeki "d" vektörü sadece eğik/kısaltılmış (oblique)
+  // bir ekran izlenimi verir; açınımdaki yan yüzlerin GERÇEK derinliği bu
+  // değildir. Gerçek derinlik dışarıdan (trueDepth) verilir — örn. küpte
+  // ön yüzün kendi kenar uzunluğuna eşitlenir ki 6 yüz de gerçekten eş
+  // kare çıksın (d'nin ekran uzunluğunu kullanmak yan yüzleri yanlışlıkla
+  // ince/basık dikdörtgenlere çeviriyordu).
+  const depthLen=(trueDepth!=null)?trueDepth:Math.hypot(d[0],d[1]);
   const cum=[0]; for(let i=0;i<n;i++) cum.push(cum[i]+elens[i]);
   const totalW=cum[n];
   const strips=[];
@@ -1402,42 +1408,62 @@ function unrollPyramid(trueBase, slantLen, foldedBase, apexFolded){
 }
 
 function buildCylinderFaces(s){
-  const K=28, rx=s*0.75, ry=s*0.26, topY=-s*0.85, botY=s*0.85;
-  const H=botY-topY, circumference=2*Math.PI*rx, stripW=circumference/K;
-  const folded=[], net=[];
-  for(let k=0;k<K;k++){
-    const a0=-Math.PI+k*(2*Math.PI/K), a1=-Math.PI+(k+1)*(2*Math.PI/K);
-    folded.push([
-      [rx*Math.cos(a0), topY+ry*Math.sin(a0)], [rx*Math.cos(a1), topY+ry*Math.sin(a1)],
-      [rx*Math.cos(a1), botY+ry*Math.sin(a1)], [rx*Math.cos(a0), botY+ry*Math.sin(a0)]
-    ]);
-    const x0=k*stripW-circumference/2, x1=(k+1)*stripW-circumference/2;
-    net.push([[x0,topY],[x1,topY],[x1,topY+H],[x0,topY+H]]);
-  }
-  const topF=[], botF=[], topN=[], botN=[];
-  const netTopCy=topY-rx-s*0.3, netBotCy=topY+H+rx+s*0.3;
+  // Yan yüzey, her biri ayrı çizilen çok sayıda ince şerit yerine TEK bir
+  // kapalı çokgen olarak modellenir (üst çember + alt çember geri dönüş).
+  // Böylece yalnızca dış hatlar (iki düşey kenar + üst/alt eğri) görünür,
+  // aradaki onlarca şerit çizgisi (parmaklık/çit görüntüsü) oluşmaz.
+  const K=36, rx=s*0.75, ry=s*0.26, topY=-s*0.85, botY=s*0.85;
+  const H=botY-topY, circumference=2*Math.PI*rx;
+  const topF=[], botF=[];
   for(let k=0;k<=K;k++){
     const a=-Math.PI+k*(2*Math.PI/K);
-    topF.push([rx*Math.cos(a), topY+ry*Math.sin(a)]); botF.push([rx*Math.cos(a), botY+ry*Math.sin(a)]);
-    topN.push([rx*Math.cos(a), netTopCy+rx*Math.sin(a)]); botN.push([rx*Math.cos(a), netBotCy+rx*Math.sin(a)]);
+    topF.push([rx*Math.cos(a), topY+ry*Math.sin(a)]);
+    botF.push([rx*Math.cos(a), botY+ry*Math.sin(a)]);
   }
-  folded.push(topF,botF); net.push(topN,botN);
-  return {folded, net};
+  const lateralFolded=[...topF, ...botF.slice().reverse()];
+
+  const topN=[]; for(let k=0;k<=K;k++) topN.push([k*(circumference/K)-circumference/2, topY]);
+  const botN=topN.map(([x])=>[x, topY+H]);
+  const lateralNet=[...topN, ...botN.slice().reverse()];
+
+  const netTopCy=topY-rx-s*0.3, netBotCy=topY+H+rx+s*0.3;
+  const topCapN=[], botCapN=[];
+  for(let k=0;k<=K;k++){
+    const a=-Math.PI+k*(2*Math.PI/K);
+    topCapN.push([rx*Math.cos(a), netTopCy+rx*Math.sin(a)]);
+    botCapN.push([rx*Math.cos(a), netBotCy+rx*Math.sin(a)]);
+  }
+  return {folded:[lateralFolded, topF, botF], net:[lateralNet, topCapN, botCapN]};
 }
 function buildConeFaces(s){
-  const K=28, rx=s*0.78, ry=s*0.26, apexY=-s*1.05, baseY=s*0.55;
+  // Koninin yan yüzeyi de (silindirde olduğu gibi) tek parça bir çokgen:
+  // tepe noktası + taban çemberinin tamamı. Katlıyken bu, görünüşte tam
+  // olarak mevcut 3B koni ikonuyla aynıdır (iki yan kenar + taban eğrisi);
+  // açınımdayken ise düzgün, kesintisiz bir daire dilimi (sektör) olur —
+  // onlarca ince üçgen diliminin tek tek çizilmesinden kaynaklanan
+  // "pervane/yelpaze" görüntüsü ortadan kalkar.
+  const K=36, rx=s*0.78, ry=s*0.26, apexY=-s*1.05, baseY=s*0.55;
   const apex=[0,apexY], trueH=baseY-apexY, L=Math.sqrt(rx*rx+trueH*trueH);
   const totalAngle=Math.min(2*Math.PI*0.98, 2*Math.PI*rx/L);
-  const folded=[], net=[];
+  // Katlı haldeki yan yüzey ÖN GÖRÜNÜR yarıdan ibarettir (ikondaki gibi:
+  // tepeden sağ teğet noktasına düz çizgi, tabanın ÖN (alt) yayı, sonra
+  // sol teğet noktasından tekrar tepeye düz çizgi) — tüm çemberi tek
+  // parça olarak dolaşırsak tepe yalnızca TEK bir noktaya bağlanmış gibi
+  // görünür ve ikondaki iki simetrik yan kenar kaybolur.
+  const Kh=K/2;
+  const halfArc=[]; for(let k=0;k<=Kh;k++){ const a=k*(Math.PI/Kh); halfArc.push([rx*Math.cos(a), baseY+ry*Math.sin(a)]); }
+  const lateralFolded=[apex, ...halfArc];
+  // Taban (kapak) yüzü için TAM çember ayrı tutulur (yan yüzeyin yarım
+  // yayından farklı olarak, taban her zaman tam bir daire olarak kalır).
   const baseF=[]; for(let k=0;k<=K;k++){ const a=-Math.PI+k*(2*Math.PI/K); baseF.push([rx*Math.cos(a), baseY+ry*Math.sin(a)]); }
-  for(let k=0;k<K;k++) folded.push([apex, baseF[k], baseF[k+1]]);
+
   const netApex=[0,-L*0.15];
-  const netBase=[]; for(let k=0;k<=K;k++){ const ang=-totalAngle/2+k*(totalAngle/K); netBase.push([netApex[0]+L*Math.sin(ang), netApex[1]+L*Math.cos(ang)]); }
-  for(let k=0;k<K;k++) net.push([netApex, netBase[k], netBase[k+1]]);
+  const netBase=[]; for(let k=0;k<=Kh;k++){ const ang=-totalAngle/2+k*(totalAngle/Kh); netBase.push([netApex[0]+L*Math.sin(ang), netApex[1]+L*Math.cos(ang)]); }
+  const lateralNet=[netApex, ...netBase];
+
   const netCircleCy=netApex[1]+L+s*0.35;
   const baseNcirc=[]; for(let k=0;k<=K;k++){ const a=-Math.PI+k*(2*Math.PI/K); baseNcirc.push([rx*Math.cos(a), netCircleCy+rx*Math.sin(a)]); }
-  folded.push(baseF); net.push(baseNcirc);
-  return {folded, net};
+  return {folded:[lateralFolded, baseF], net:[lateralNet, baseNcirc]};
 }
 function buildUnfoldFaces(kind, s){
   if(kind==="cube" || kind==="cuboid" || kind==="sqprism"){
@@ -1445,11 +1471,17 @@ function buildUnfoldFaces(kind, s){
     const hh = kind==="cuboid"? s*0.62 : (kind==="sqprism"? s*1.1 : s);
     const d=[s*0.45,-s*0.32];
     const F=[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]];
-    return unrollPrism(F,d);
+    // Gerçek (kısaltılmamış) derinlik: küpte ön yüzle aynı kenar uzunluğu
+    // (6 yüz de gerçekten eş kare olsun diye), kare prizmada taban karesinin
+    // kenarına eşit (üst/alt yüzler de kare çıksın diye), dikdörtgenler
+    // prizmasında ise genişlik/yükseklikten farklı, bağımsız üçüncü bir
+    // boyut (gerçek bir kutu gibi 3 farklı boyut görünsün diye).
+    const trueDepth = kind==="cube" ? 2*hw : (kind==="sqprism" ? 2*hw : s*1.5);
+    return unrollPrism(F,d,trueDepth);
   } else if(kind==="triprism"){
     const d=[s*0.5,-s*0.35];
     const F=[[0,-s],[-s*0.9,s*0.8],[s*0.9,s*0.8]];
-    return unrollPrism(F,d);
+    return unrollPrism(F,d, s*1.6);
   } else if(kind==="sqpyramid"){
     const foldedBase=[[-s,0.25*s],[0,0.65*s],[s,0.25*s],[0,-0.15*s]], apexFolded=[0,-s*1.15];
     const a=s*0.75, trueBase=[[-a,-a],[a,-a],[a,a],[-a,a]];
