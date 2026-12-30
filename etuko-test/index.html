@@ -311,6 +311,8 @@
         <div class="dd-item" data-act="shape3d-conefrustum">🔶 Kesik Koni</div>
         <div class="dd-item" data-act="shape3d-pyramidfrustum">🔷 Kesik Piramit</div>
         <div class="dd-item" data-act="shape3d-spherefrustum">🌗 Kesik Küre</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="shape3d-unfold">🎬 Açınım Animasyonu</div>
       </div>
     </div>
 
@@ -545,6 +547,23 @@
       <div class="field"><textarea id="label-input" class="names" style="min-height:90px;" placeholder="Etiket 1&#10;Etiket 2"></textarea></div>
     </div>
     <div class="modal-foot"><button class="btn" data-close="modal-label">İptal</button><button class="btn primary" id="label-ok">Kaydet</button></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-unfold">
+  <div class="modal" style="width:640px;">
+    <div class="modal-head">🎬 Açınım Animasyonu</div>
+    <div class="modal-body">
+      <div id="unfold-picker" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
+      <div style="display:flex;justify-content:center;background:var(--bg-app);border-radius:10px;border:1px solid var(--line);">
+        <canvas id="unfold-canvas" width="580" height="400" style="max-width:100%;"></canvas>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;">
+        <button class="btn" id="unfold-fold-btn">↩ Katla</button>
+        <button class="btn primary" id="unfold-play-btn">▶ Açınımı Göster</button>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn" data-close="modal-unfold">Kapat</button></div>
   </div>
 </div>
 
@@ -1303,6 +1322,220 @@ function poly3dBounds(o){
   const s=o.scale||70;
   return {x:o.cx-s*1.6,y:o.cy-s*1.6,w:s*3.2,h:s*3.2};
 }
+
+/* ============================================================
+   3B ŞEKİLLER — AÇINIM ANİMASYONU
+   Her şekil için iki durum hesaplanır: "folded" (katlı/3B görünüm,
+   mevcut drawPoly3d ile aynı koordinatlar) ve "net" (düz açınım).
+   Her yüz aynı sayıda köşeye sahip iki nokta dizisi olarak tutulur,
+   t (0..1) ile köşe-köşe ara değer (lerp) alınarak animasyon elde
+   edilir — gerçek menteşe fiziği değil ama sınıf kullanımı için
+   görsel olarak gayet açıklayıcı ve her şekil için genellenebilir.
+   ============================================================ */
+const UNFOLD_KINDS = ["cube","cuboid","sqprism","triprism","sqpyramid","rectpyramid","tripyramid","tetrahedron","cylinder","cone"];
+const UNFOLD_ICONS = {cube:"🧊",cuboid:"📦",sqprism:"🧱",triprism:"🔺",sqpyramid:"⛰️",rectpyramid:"📐",tripyramid:"🔻",tetrahedron:"🔻",cylinder:"🥫",cone:"🍦"};
+function easeInOutCubic(t){ return t<0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2; }
+function ulerp(a,b,t){ return a+(b-a)*t; }
+
+/* Prizma ailesi (küp/dikdörtgenler prizması/kare prizma/üçgen prizma):
+   F = ön yüzün GERÇEK (çarpıtılmamış) 2B şekli, d = arkaya giden eğik
+   derinlik vektörü. Açınımda yan yüzler yatay bir şerit gibi art arda
+   dizilir; ön ve arka yüzler şeridin iki ucuna, ortak kenarları tam
+   çakışacak şekilde (rijit dönüşümle) eklenir. */
+function unrollPrism(F, d){
+  const n=F.length;
+  const B=F.map(p=>[p[0]+d[0], p[1]+d[1]]);
+  const folded=[F.map(p=>p.slice())];
+  for(let i=0;i<n;i++){ const j=(i+1)%n; folded.push([F[i],F[j],B[j],B[i]].map(p=>p.slice())); }
+  folded.push(B.map(p=>p.slice()));
+
+  const elens=[]; for(let i=0;i<n;i++){ const j=(i+1)%n; elens.push(Math.hypot(F[j][0]-F[i][0],F[j][1]-F[i][1])); }
+  const depthLen=Math.hypot(d[0],d[1]);
+  const cum=[0]; for(let i=0;i<n;i++) cum.push(cum[i]+elens[i]);
+  const totalW=cum[n];
+  const strips=[];
+  for(let i=0;i<n;i++){
+    const x0=cum[i]-totalW/2, x1=cum[i+1]-totalW/2;
+    strips.push([[x0,0],[x1,0],[x1,depthLen],[x0,depthLen]]);
+  }
+  function rigidEdgeTo(poly,iA,iB,A,B,reflectY){
+    const srcA=poly[iA], srcB=poly[iB];
+    const srcAng=Math.atan2(srcB[1]-srcA[1],srcB[0]-srcA[0]);
+    const dstAng=Math.atan2(B[1]-A[1],B[0]-A[0]);
+    const ang=dstAng-srcAng, ca=Math.cos(ang), sa=Math.sin(ang);
+    let out=poly.map(([x,y])=>{
+      const dx=x-srcA[0], dy=y-srcA[1];
+      return [A[0]+dx*ca-dy*sa, A[1]+dx*sa+dy*ca];
+    });
+    const cy=out.reduce((s,p)=>s+p[1],0)/out.length;
+    if((reflectY<0 && cy>A[1]) || (reflectY>0 && cy<A[1])){
+      out=out.map(([x,y])=>[x, 2*A[1]-y]);
+    }
+    return out;
+  }
+  const frontNet = rigidEdgeTo(F,0,1,strips[0][1],strips[0][0], -1);
+  const lastI=n-1;
+  const backNet = rigidEdgeTo(F,lastI,0,strips[lastI][2],strips[lastI][3], 1);
+  const net=[frontNet, ...strips, backNet];
+  return {folded, net};
+}
+
+/* Piramit ailesi: taban "çiçek" gibi ortada durur, her yan üçgen
+   kendi tabanı kenarından dışa doğru açılır (ikizkenar üçgen,
+   kenar uzunluğu = gerçek eğik kenar uzunluğu "slantLen"). */
+function unrollPyramid(trueBase, slantLen, foldedBase, apexFolded){
+  const n=trueBase.length;
+  const cx=trueBase.reduce((s,p)=>s+p[0],0)/n, cy=trueBase.reduce((s,p)=>s+p[1],0)/n;
+  const folded=[foldedBase.map(p=>p.slice())];
+  for(let i=0;i<n;i++){ const j=(i+1)%n; folded.push([foldedBase[i],foldedBase[j],apexFolded].map(p=>p.slice())); }
+  const net=[trueBase.map(p=>p.slice())];
+  for(let i=0;i<n;i++){
+    const j=(i+1)%n;
+    const p0=trueBase[i], p1=trueBase[j];
+    const elen=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]);
+    const h=Math.sqrt(Math.max(1,slantLen*slantLen-(elen/2)*(elen/2)));
+    const mx=(p0[0]+p1[0])/2, my=(p0[1]+p1[1])/2;
+    let nx=mx-cx, ny=my-cy; const nl=Math.hypot(nx,ny)||1; nx/=nl; ny/=nl;
+    net.push([p0,p1,[mx+nx*h,my+ny*h]]);
+  }
+  return {folded, net};
+}
+
+function buildCylinderFaces(s){
+  const K=28, rx=s*0.75, ry=s*0.26, topY=-s*0.85, botY=s*0.85;
+  const H=botY-topY, circumference=2*Math.PI*rx, stripW=circumference/K;
+  const folded=[], net=[];
+  for(let k=0;k<K;k++){
+    const a0=-Math.PI+k*(2*Math.PI/K), a1=-Math.PI+(k+1)*(2*Math.PI/K);
+    folded.push([
+      [rx*Math.cos(a0), topY+ry*Math.sin(a0)], [rx*Math.cos(a1), topY+ry*Math.sin(a1)],
+      [rx*Math.cos(a1), botY+ry*Math.sin(a1)], [rx*Math.cos(a0), botY+ry*Math.sin(a0)]
+    ]);
+    const x0=k*stripW-circumference/2, x1=(k+1)*stripW-circumference/2;
+    net.push([[x0,topY],[x1,topY],[x1,topY+H],[x0,topY+H]]);
+  }
+  const topF=[], botF=[], topN=[], botN=[];
+  const netTopCy=topY-rx-s*0.3, netBotCy=topY+H+rx+s*0.3;
+  for(let k=0;k<=K;k++){
+    const a=-Math.PI+k*(2*Math.PI/K);
+    topF.push([rx*Math.cos(a), topY+ry*Math.sin(a)]); botF.push([rx*Math.cos(a), botY+ry*Math.sin(a)]);
+    topN.push([rx*Math.cos(a), netTopCy+rx*Math.sin(a)]); botN.push([rx*Math.cos(a), netBotCy+rx*Math.sin(a)]);
+  }
+  folded.push(topF,botF); net.push(topN,botN);
+  return {folded, net};
+}
+function buildConeFaces(s){
+  const K=28, rx=s*0.78, ry=s*0.26, apexY=-s*1.05, baseY=s*0.55;
+  const apex=[0,apexY], trueH=baseY-apexY, L=Math.sqrt(rx*rx+trueH*trueH);
+  const totalAngle=Math.min(2*Math.PI*0.98, 2*Math.PI*rx/L);
+  const folded=[], net=[];
+  const baseF=[]; for(let k=0;k<=K;k++){ const a=-Math.PI+k*(2*Math.PI/K); baseF.push([rx*Math.cos(a), baseY+ry*Math.sin(a)]); }
+  for(let k=0;k<K;k++) folded.push([apex, baseF[k], baseF[k+1]]);
+  const netApex=[0,-L*0.15];
+  const netBase=[]; for(let k=0;k<=K;k++){ const ang=-totalAngle/2+k*(totalAngle/K); netBase.push([netApex[0]+L*Math.sin(ang), netApex[1]+L*Math.cos(ang)]); }
+  for(let k=0;k<K;k++) net.push([netApex, netBase[k], netBase[k+1]]);
+  const netCircleCy=netApex[1]+L+s*0.35;
+  const baseNcirc=[]; for(let k=0;k<=K;k++){ const a=-Math.PI+k*(2*Math.PI/K); baseNcirc.push([rx*Math.cos(a), netCircleCy+rx*Math.sin(a)]); }
+  folded.push(baseF); net.push(baseNcirc);
+  return {folded, net};
+}
+function buildUnfoldFaces(kind, s){
+  if(kind==="cube" || kind==="cuboid" || kind==="sqprism"){
+    const hw = kind==="sqprism"? s*0.55 : s;
+    const hh = kind==="cuboid"? s*0.62 : (kind==="sqprism"? s*1.1 : s);
+    const d=[s*0.45,-s*0.32];
+    const F=[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]];
+    return unrollPrism(F,d);
+  } else if(kind==="triprism"){
+    const d=[s*0.5,-s*0.35];
+    const F=[[0,-s],[-s*0.9,s*0.8],[s*0.9,s*0.8]];
+    return unrollPrism(F,d);
+  } else if(kind==="sqpyramid"){
+    const foldedBase=[[-s,0.25*s],[0,0.65*s],[s,0.25*s],[0,-0.15*s]], apexFolded=[0,-s*1.15];
+    const a=s*0.75, trueBase=[[-a,-a],[a,-a],[a,a],[-a,a]];
+    return unrollPyramid(trueBase, s*1.5, foldedBase, apexFolded);
+  } else if(kind==="rectpyramid"){
+    const foldedBase=[[-s*1.3,0.18*s],[0,0.5*s],[s*1.3,0.18*s],[0,-0.12*s]], apexFolded=[0,-s*1.1];
+    const a=s*1.0,b=s*0.6, trueBase=[[-a,-b],[a,-b],[a,b],[-a,b]];
+    return unrollPyramid(trueBase, s*1.6, foldedBase, apexFolded);
+  } else if(kind==="tripyramid"){
+    const foldedBase=[[-s*0.95,0.45*s],[s*0.95,0.45*s],[0,-0.25*s]], apexFolded=[0,-s*1.1];
+    const side=s*1.6, h=side*Math.sqrt(3)/2, trueBase=[[-side/2,h/3],[side/2,h/3],[0,-2*h/3]];
+    return unrollPyramid(trueBase, s*1.4, foldedBase, apexFolded);
+  } else if(kind==="tetrahedron"){
+    const foldedBase=[[-s*0.9,0.4*s],[s*0.9,0.4*s],[0,-0.45*s]], apexFolded=[0,-s*1.05];
+    const side=s*1.5, h=side*Math.sqrt(3)/2, trueBase=[[-side/2,h/3],[side/2,h/3],[0,-2*h/3]];
+    return unrollPyramid(trueBase, side, foldedBase, apexFolded);
+  } else if(kind==="cylinder"){
+    return buildCylinderFaces(s);
+  } else if(kind==="cone"){
+    return buildConeFaces(s);
+  }
+  return {folded:[], net:[]};
+}
+state.unfold = {kind:"cube", t:0, playing:false, raf:null};
+function cancelUnfoldAnim(){
+  if(state.unfold.raf) cancelAnimationFrame(state.unfold.raf);
+  state.unfold.raf=null; state.unfold.playing=false;
+}
+function drawUnfoldAt(t){
+  const canvas=$("#unfold-canvas"); if(!canvas) return;
+  const ctx=canvas.getContext("2d");
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const {folded,net}=buildUnfoldFaces(state.unfold.kind,70);
+  const et=easeInOutCubic(Math.max(0,Math.min(1,t)));
+  ctx.save();
+  ctx.translate(canvas.width/2, canvas.height/2);
+  const color = state.color || "#15181f";
+  folded.forEach((fPts,i)=>{
+    const nPts=net[i];
+    if(!nPts || nPts.length!==fPts.length) return;
+    const pts = fPts.map((p,k)=>[ulerp(p[0],nPts[k][0],et), ulerp(p[1],nPts[k][1],et)]);
+    ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]);
+    for(let k=1;k<pts.length;k++) ctx.lineTo(pts[k][0],pts[k][1]);
+    ctx.closePath();
+    ctx.fillStyle = color+"22"; ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth=1.6; ctx.stroke();
+  });
+  ctx.restore();
+}
+function animateUnfoldTo(target, duration){
+  cancelUnfoldAnim();
+  const startT=state.unfold.t, t0=performance.now();
+  function step(now){
+    const p=Math.min(1,(now-t0)/duration);
+    state.unfold.t = startT+(target-startT)*p;
+    drawUnfoldAt(state.unfold.t);
+    if(p<1){ state.unfold.raf=requestAnimationFrame(step); } else { state.unfold.raf=null; state.unfold.playing=false; }
+  }
+  state.unfold.playing=true;
+  state.unfold.raf=requestAnimationFrame(step);
+}
+function buildUnfoldPicker(){
+  const el=$("#unfold-picker"); if(!el || el.childElementCount) return;
+  UNFOLD_KINDS.forEach(k=>{
+    const b=document.createElement("button");
+    b.className="btn"; b.type="button";
+    b.textContent=(UNFOLD_ICONS[k]||"")+" "+(POLY3D_NAMES[k]||k);
+    b.dataset.kind=k;
+    b.onclick=()=>selectUnfoldKind(k);
+    el.appendChild(b);
+  });
+}
+function selectUnfoldKind(kind){
+  cancelUnfoldAnim();
+  state.unfold.kind=kind; state.unfold.t=0;
+  $$("#unfold-picker .btn").forEach(b=> b.classList.toggle("primary", b.dataset.kind===kind));
+  drawUnfoldAt(0);
+}
+function openUnfoldModal(){
+  buildUnfoldPicker();
+  selectUnfoldKind(state.unfold.kind||"cube");
+  $("#modal-unfold").classList.add("show");
+}
+if($("#unfold-play-btn")) $("#unfold-play-btn").onclick = ()=> animateUnfoldTo(state.unfold.t>=0.98?0:1, 1700);
+if($("#unfold-fold-btn")) $("#unfold-fold-btn").onclick = ()=> animateUnfoldTo(0, 1200);
+
 let shapeInsertSeq=0;
 function insertShape2D(kind){
   pushHistory();
@@ -2340,6 +2573,7 @@ function handleMenuAction(act){
     case "shape3d-cylinder": case "shape3d-cone": case "shape3d-sphere":
     case "shape3d-conefrustum": case "shape3d-pyramidfrustum": case "shape3d-spherefrustum":
       activateDrawTool(act, POLY3D_NAMES[act.replace("shape3d-","")]); break;
+    case "shape3d-unfold": openUnfoldModal(); break;
   }
 }
 
